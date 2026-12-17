@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:material_ui/material_ui.dart' show GlobalMaterialLocalizations;
 import 'package:intl/intl.dart' as intl;
 
 import 'app_localizations_en.dart';
@@ -80,8 +80,7 @@ abstract class L {
   /// delegates.
   ///
   /// Returns a list of localizations delegates containing this delegate along with
-  /// GlobalMaterialLocalizations.delegate, GlobalCupertinoLocalizations.delegate,
-  /// and GlobalWidgetsLocalizations.delegate.
+  /// GlobalMaterialLocalizations.delegates.
   ///
   /// Additional delegates can be added by appending to this list in
   /// MaterialApp. This list does not have to be used at all if a custom list
@@ -89,9 +88,7 @@ abstract class L {
   static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
       <LocalizationsDelegate<dynamic>>[
         delegate,
-        GlobalMaterialLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
+        ...GlobalMaterialLocalizations.delegates,
       ];
 
   /// A list of this localizations delegate's supported locales.
@@ -8022,6 +8019,198 @@ abstract class L {
   /// In en, this message translates to:
   /// **'The strip hangs as if limp: push it less far over the edge.'**
   String get errTooLimp;
+
+  /// No description provided for @poseTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Pose'**
+  String get poseTitle;
+
+  /// No description provided for @poseMenu.
+  ///
+  /// In en, this message translates to:
+  /// **'Pose…'**
+  String get poseMenu;
+
+  /// No description provided for @poseSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Bend the avatar\'s joints with the sliders. The 3D view follows while you drag; releasing a slider sets the pose.'**
+  String get poseSubtitle;
+
+  /// No description provided for @poseNote.
+  ///
+  /// In en, this message translates to:
+  /// **'A pose replaces any motion. Pick a motion in the 3D view\'s menu to move the avatar again; \"Stand still\" holds the pose.'**
+  String get poseNote;
+
+  /// No description provided for @posePresets.
+  ///
+  /// In en, this message translates to:
+  /// **'Poses'**
+  String get posePresets;
+
+  /// No description provided for @poseStanding.
+  ///
+  /// In en, this message translates to:
+  /// **'Standing'**
+  String get poseStanding;
+
+  /// No description provided for @poseArmsDown.
+  ///
+  /// In en, this message translates to:
+  /// **'Arms down'**
+  String get poseArmsDown;
+
+  /// No description provided for @poseKneeLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'Left knee bent'**
+  String get poseKneeLeft;
+
+  /// No description provided for @poseKneeRight.
+  ///
+  /// In en, this message translates to:
+  /// **'Right knee bent'**
+  String get poseKneeRight;
+
+  /// No description provided for @poseSitting.
+  ///
+  /// In en, this message translates to:
+  /// **'Sitting'**
+  String get poseSitting;
+
+  /// No description provided for @poseReset.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset pose'**
+  String get poseReset;
+
+  /// No description provided for @poseMirror.
+  ///
+  /// In en, this message translates to:
+  /// **'Mirror left and right'**
+  String get poseMirror;
+
+  /// No description provided for @poseResting.
+  ///
+  /// In en, this message translates to:
+  /// **'At rest'**
+  String get poseResting;
+
+  /// No description provided for @poseCustom.
+  ///
+  /// In en, this message translates to:
+  /// **'Posed'**
+  String get poseCustom;
+
+  /// No description provided for @poseGroupLeftLeg.
+  ///
+  /// In en, this message translates to:
+  /// **'Left leg'**
+  String get poseGroupLeftLeg;
+
+  /// No description provided for @poseGroupRightLeg.
+  ///
+  /// In en, this message translates to:
+  /// **'Right leg'**
+  String get poseGroupRightLeg;
+
+  /// No description provided for @poseGroupSpine.
+  ///
+  /// In en, this message translates to:
+  /// **'Spine'**
+  String get poseGroupSpine;
+
+  /// No description provided for @poseGroupLeftArm.
+  ///
+  /// In en, this message translates to:
+  /// **'Left arm'**
+  String get poseGroupLeftArm;
+
+  /// No description provided for @poseGroupRightArm.
+  ///
+  /// In en, this message translates to:
+  /// **'Right arm'**
+  String get poseGroupRightArm;
+
+  /// No description provided for @poseGroupNeck.
+  ///
+  /// In en, this message translates to:
+  /// **'Neck'**
+  String get poseGroupNeck;
+
+  /// No description provided for @poseHipFlex.
+  ///
+  /// In en, this message translates to:
+  /// **'Thigh forward'**
+  String get poseHipFlex;
+
+  /// No description provided for @poseHipAbduct.
+  ///
+  /// In en, this message translates to:
+  /// **'Leg out'**
+  String get poseHipAbduct;
+
+  /// No description provided for @poseHipRotate.
+  ///
+  /// In en, this message translates to:
+  /// **'Leg turn'**
+  String get poseHipRotate;
+
+  /// No description provided for @poseKnee.
+  ///
+  /// In en, this message translates to:
+  /// **'Knee'**
+  String get poseKnee;
+
+  /// No description provided for @poseAnkle.
+  ///
+  /// In en, this message translates to:
+  /// **'Ankle'**
+  String get poseAnkle;
+
+  /// No description provided for @poseSpineBend.
+  ///
+  /// In en, this message translates to:
+  /// **'Bend forward'**
+  String get poseSpineBend;
+
+  /// No description provided for @poseSpineSide.
+  ///
+  /// In en, this message translates to:
+  /// **'Lean to the left'**
+  String get poseSpineSide;
+
+  /// No description provided for @poseSpineTwist.
+  ///
+  /// In en, this message translates to:
+  /// **'Twist to the left'**
+  String get poseSpineTwist;
+
+  /// No description provided for @poseShoulderRaise.
+  ///
+  /// In en, this message translates to:
+  /// **'Arm out'**
+  String get poseShoulderRaise;
+
+  /// No description provided for @poseShoulderForward.
+  ///
+  /// In en, this message translates to:
+  /// **'Arm forward'**
+  String get poseShoulderForward;
+
+  /// No description provided for @poseElbow.
+  ///
+  /// In en, this message translates to:
+  /// **'Elbow'**
+  String get poseElbow;
+
+  /// No description provided for @poseNeckFlex.
+  ///
+  /// In en, this message translates to:
+  /// **'Head forward'**
+  String get poseNeckFlex;
 }
 
 class _LDelegate extends LocalizationsDelegate<L> {

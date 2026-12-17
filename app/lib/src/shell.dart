@@ -23,6 +23,7 @@ import 'motion_library.dart';
 import 'object_panel.dart';
 import 'pattern_library.dart';
 import 'photo.dart';
+import 'pose_panel.dart';
 import 'projector.dart';
 import 'region.dart';
 import 'techpack.dart';
@@ -292,8 +293,28 @@ class _ShellState extends State<Shell> {
     }
   }
 
-  void _showBody() =>
-      showBodyPanel(context, widget.engine, widget.libraryDir, _refresh);
+  void _showBody() => showBodyPanel(
+    context,
+    widget.engine,
+    widget.libraryDir,
+    _refresh,
+    _showPose,
+  );
+
+  /// The Pose panel: the 3D view stays visible beside it.
+  void _showPose() => showPosePanel(context, widget.engine, _poseSet);
+
+  /// The document's pose changed: the pose replaces a motion, and the
+  /// drape starts again and eases into it (the 3D view comes back if
+  /// needed).
+  void _poseSet() {
+    if (_maximized == ViewKind.board) {
+      _resumeDrape = false;
+      setState(() => _maximized = null);
+    }
+    _refresh();
+    _drape(widget.engine.applyPose);
+  }
 
   /// Shows or hides the underwear of a body in a skin tone (spec 58);
   /// none for the dress form or an imported body.
@@ -3361,6 +3382,7 @@ class _ShellState extends State<Shell> {
                                                 onLibraryMotion:
                                                     _useLibraryMotion,
                                                 onImportMotion: _importMotion,
+                                                onPose: _showPose,
                                                 onMotionLibrary:
                                                     _showMotionLibrary,
                                               ),
@@ -5945,6 +5967,7 @@ class _SimControls extends StatelessWidget {
     required this.onLibraryMotion,
     required this.onImportMotion,
     required this.onMotionLibrary,
+    required this.onPose,
   });
 
   final SimStatus? status;
@@ -5967,11 +5990,13 @@ class _SimControls extends StatelessWidget {
   final ValueChanged<String> onLibraryMotion;
   final VoidCallback onImportMotion;
   final VoidCallback onMotionLibrary;
+  final VoidCallback onPose;
 
   /// The menu's values for importing a motion and for the library (never
   /// a motion's path), and the prefix of a library motion's value.
   static const _import = '*import';
   static const _manage = '*library';
+  static const _pose = '*pose';
   static const _fromLibrary = '*library:';
 
   /// A captured motion's label: its file name without `.bvh`.
@@ -6052,6 +6077,8 @@ class _SimControls extends StatelessWidget {
           onImportMotion();
         } else if (choice == _manage) {
           onMotionLibrary();
+        } else if (choice == _pose) {
+          onPose();
         } else if (choice.startsWith(_fromLibrary)) {
           onLibraryMotion(choice.substring(_fromLibrary.length));
         } else {
@@ -6089,6 +6116,11 @@ class _SimControls extends StatelessWidget {
             key: const ValueKey('motionImport'),
             value: _import,
             child: Text(l.motionImport),
+          ),
+          PopupMenuItem(
+            key: const ValueKey('motionPose'),
+            value: _pose,
+            child: Text(l.poseMenu),
           ),
           PopupMenuItem(
             key: const ValueKey('motionLibrary'),

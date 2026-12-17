@@ -4719,4 +4719,102 @@ class LFr extends L {
   @override
   String get errTooLimp =>
       'La bande pend comme si elle était molle : poussez-la moins loin au-delà du bord.';
+
+  @override
+  String get poseTitle => 'Pose';
+
+  @override
+  String get poseMenu => 'Pose…';
+
+  @override
+  String get poseSubtitle =>
+      'Pliez les articulations de l\'avatar avec les curseurs. La vue 3D suit pendant que vous glissez ; relâcher un curseur fixe la pose.';
+
+  @override
+  String get poseNote =>
+      'Une pose remplace tout mouvement. Choisissez un mouvement dans le menu de la vue 3D pour remettre l\'avatar en mouvement ; « Immobile » garde la pose.';
+
+  @override
+  String get posePresets => 'Poses';
+
+  @override
+  String get poseStanding => 'Debout';
+
+  @override
+  String get poseArmsDown => 'Bras le long du corps';
+
+  @override
+  String get poseKneeLeft => 'Genou gauche plié';
+
+  @override
+  String get poseKneeRight => 'Genou droit plié';
+
+  @override
+  String get poseSitting => 'Assis';
+
+  @override
+  String get poseReset => 'Réinitialiser la pose';
+
+  @override
+  String get poseMirror => 'Symétrie gauche-droite';
+
+  @override
+  String get poseResting => 'Au repos';
+
+  @override
+  String get poseCustom => 'Posé';
+
+  @override
+  String get poseGroupLeftLeg => 'Jambe gauche';
+
+  @override
+  String get poseGroupRightLeg => 'Jambe droite';
+
+  @override
+  String get poseGroupSpine => 'Colonne';
+
+  @override
+  String get poseGroupLeftArm => 'Bras gauche';
+
+  @override
+  String get poseGroupRightArm => 'Bras droit';
+
+  @override
+  String get poseGroupNeck => 'Cou';
+
+  @override
+  String get poseHipFlex => 'Cuisse en avant';
+
+  @override
+  String get poseHipAbduct => 'Jambe vers l\'extérieur';
+
+  @override
+  String get poseHipRotate => 'Rotation de la jambe';
+
+  @override
+  String get poseKnee => 'Genou';
+
+  @override
+  String get poseAnkle => 'Cheville';
+
+  @override
+  String get poseSpineBend => 'Pencher en avant';
+
+  @override
+  String get poseSpineSide => 'Pencher à gauche';
+
+  @override
+  String get poseSpineTwist => 'Tourner à gauche';
+
+  @override
+  String get poseShoulderRaise => 'Bras sur le côté';
+
+  @override
+  String get poseShoulderForward => 'Bras en avant';
+
+  @override
+  String get poseElbow => 'Coude';
+
+  @override
+  String get poseNeckFlex => 'Tête en avant';
 }

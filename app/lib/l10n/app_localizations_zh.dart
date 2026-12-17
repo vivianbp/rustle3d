@@ -4468,4 +4468,100 @@ class LZh extends L {
 
   @override
   String get errTooLimp => '布条太软，几乎直接垂下：请少推出一些。';
+
+  @override
+  String get poseTitle => '姿势';
+
+  @override
+  String get poseMenu => '姿势…';
+
+  @override
+  String get poseSubtitle => '用滑块弯曲虚拟人的关节。拖动时 3D 视图会实时跟随，松开滑块即设定姿势。';
+
+  @override
+  String get poseNote => '姿势会取代任何动作。在 3D 视图的菜单中选择动作可让虚拟人重新动起来；“静止”则保持当前姿势。';
+
+  @override
+  String get posePresets => '预设姿势';
+
+  @override
+  String get poseStanding => '站立';
+
+  @override
+  String get poseArmsDown => '手臂下垂';
+
+  @override
+  String get poseKneeLeft => '左膝弯曲';
+
+  @override
+  String get poseKneeRight => '右膝弯曲';
+
+  @override
+  String get poseSitting => '坐姿';
+
+  @override
+  String get poseReset => '重置姿势';
+
+  @override
+  String get poseMirror => '左右对称';
+
+  @override
+  String get poseResting => '自然站立';
+
+  @override
+  String get poseCustom => '已设姿势';
+
+  @override
+  String get poseGroupLeftLeg => '左腿';
+
+  @override
+  String get poseGroupRightLeg => '右腿';
+
+  @override
+  String get poseGroupSpine => '脊柱';
+
+  @override
+  String get poseGroupLeftArm => '左臂';
+
+  @override
+  String get poseGroupRightArm => '右臂';
+
+  @override
+  String get poseGroupNeck => '颈部';
+
+  @override
+  String get poseHipFlex => '大腿前摆';
+
+  @override
+  String get poseHipAbduct => '腿外展';
+
+  @override
+  String get poseHipRotate => '腿旋转';
+
+  @override
+  String get poseKnee => '膝';
+
+  @override
+  String get poseAnkle => '踝';
+
+  @override
+  String get poseSpineBend => '前屈';
+
+  @override
+  String get poseSpineSide => '向左侧弯';
+
+  @override
+  String get poseSpineTwist => '向左扭转';
+
+  @override
+  String get poseShoulderRaise => '手臂外展';
+
+  @override
+  String get poseShoulderForward => '手臂前摆';
+
+  @override
+  String get poseElbow => '肘';
+
+  @override
+  String get poseNeckFlex => '头前倾';
 }

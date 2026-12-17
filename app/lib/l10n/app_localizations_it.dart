@@ -4709,4 +4709,102 @@ class LIt extends L {
   @override
   String get errTooLimp =>
       'La striscia pende come se fosse floscia: spingila meno oltre il bordo.';
+
+  @override
+  String get poseTitle => 'Posa';
+
+  @override
+  String get poseMenu => 'Posa…';
+
+  @override
+  String get poseSubtitle =>
+      'Piega le articolazioni dell\'avatar con i cursori. La vista 3D segue mentre trascini; rilasciando un cursore la posa viene impostata.';
+
+  @override
+  String get poseNote =>
+      'Una posa sostituisce qualsiasi movimento. Scegli un movimento nel menu della vista 3D per rimettere in moto l\'avatar; «Fermo» mantiene la posa.';
+
+  @override
+  String get posePresets => 'Pose';
+
+  @override
+  String get poseStanding => 'In piedi';
+
+  @override
+  String get poseArmsDown => 'Braccia lungo i fianchi';
+
+  @override
+  String get poseKneeLeft => 'Ginocchio sinistro piegato';
+
+  @override
+  String get poseKneeRight => 'Ginocchio destro piegato';
+
+  @override
+  String get poseSitting => 'Seduto';
+
+  @override
+  String get poseReset => 'Reimposta la posa';
+
+  @override
+  String get poseMirror => 'Specchia sinistra e destra';
+
+  @override
+  String get poseResting => 'A riposo';
+
+  @override
+  String get poseCustom => 'In posa';
+
+  @override
+  String get poseGroupLeftLeg => 'Gamba sinistra';
+
+  @override
+  String get poseGroupRightLeg => 'Gamba destra';
+
+  @override
+  String get poseGroupSpine => 'Colonna';
+
+  @override
+  String get poseGroupLeftArm => 'Braccio sinistro';
+
+  @override
+  String get poseGroupRightArm => 'Braccio destro';
+
+  @override
+  String get poseGroupNeck => 'Collo';
+
+  @override
+  String get poseHipFlex => 'Coscia avanti';
+
+  @override
+  String get poseHipAbduct => 'Gamba in fuori';
+
+  @override
+  String get poseHipRotate => 'Rotazione della gamba';
+
+  @override
+  String get poseKnee => 'Ginocchio';
+
+  @override
+  String get poseAnkle => 'Caviglia';
+
+  @override
+  String get poseSpineBend => 'Piega avanti';
+
+  @override
+  String get poseSpineSide => 'Inclina a sinistra';
+
+  @override
+  String get poseSpineTwist => 'Ruota a sinistra';
+
+  @override
+  String get poseShoulderRaise => 'Braccio di lato';
+
+  @override
+  String get poseShoulderForward => 'Braccio avanti';
+
+  @override
+  String get poseElbow => 'Gomito';
+
+  @override
+  String get poseNeckFlex => 'Testa avanti';
 }

@@ -4689,4 +4689,102 @@ class LEn extends L {
   @override
   String get errTooLimp =>
       'The strip hangs as if limp: push it less far over the edge.';
+
+  @override
+  String get poseTitle => 'Pose';
+
+  @override
+  String get poseMenu => 'Pose…';
+
+  @override
+  String get poseSubtitle =>
+      'Bend the avatar\'s joints with the sliders. The 3D view follows while you drag; releasing a slider sets the pose.';
+
+  @override
+  String get poseNote =>
+      'A pose replaces any motion. Pick a motion in the 3D view\'s menu to move the avatar again; \"Stand still\" holds the pose.';
+
+  @override
+  String get posePresets => 'Poses';
+
+  @override
+  String get poseStanding => 'Standing';
+
+  @override
+  String get poseArmsDown => 'Arms down';
+
+  @override
+  String get poseKneeLeft => 'Left knee bent';
+
+  @override
+  String get poseKneeRight => 'Right knee bent';
+
+  @override
+  String get poseSitting => 'Sitting';
+
+  @override
+  String get poseReset => 'Reset pose';
+
+  @override
+  String get poseMirror => 'Mirror left and right';
+
+  @override
+  String get poseResting => 'At rest';
+
+  @override
+  String get poseCustom => 'Posed';
+
+  @override
+  String get poseGroupLeftLeg => 'Left leg';
+
+  @override
+  String get poseGroupRightLeg => 'Right leg';
+
+  @override
+  String get poseGroupSpine => 'Spine';
+
+  @override
+  String get poseGroupLeftArm => 'Left arm';
+
+  @override
+  String get poseGroupRightArm => 'Right arm';
+
+  @override
+  String get poseGroupNeck => 'Neck';
+
+  @override
+  String get poseHipFlex => 'Thigh forward';
+
+  @override
+  String get poseHipAbduct => 'Leg out';
+
+  @override
+  String get poseHipRotate => 'Leg turn';
+
+  @override
+  String get poseKnee => 'Knee';
+
+  @override
+  String get poseAnkle => 'Ankle';
+
+  @override
+  String get poseSpineBend => 'Bend forward';
+
+  @override
+  String get poseSpineSide => 'Lean to the left';
+
+  @override
+  String get poseSpineTwist => 'Twist to the left';
+
+  @override
+  String get poseShoulderRaise => 'Arm out';
+
+  @override
+  String get poseShoulderForward => 'Arm forward';
+
+  @override
+  String get poseElbow => 'Elbow';
+
+  @override
+  String get poseNeckFlex => 'Head forward';
 }

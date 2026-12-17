@@ -3,7 +3,7 @@ Traduction française de user-guide.md (la source fait foi), publiée sur
 app.rustle3d.com. Elle suit le guide anglais dans le même commit ; après
 l'avoir mise à jour : ./scripts/guide-hash.sh --write (check.sh échoue tant
 que source-sha256 n'est pas le hash du guide anglais).
-source-sha256: c7f420441923f177
+source-sha256: a6fca2047cd444e2
 -->
 
 # Guide d’utilisation de Rustle3D
@@ -226,12 +226,23 @@ que demandé (un 56 femme d’environ 5 cm).
 ### Mettre l'avatar en pose
 L'avatar peut se tenir dans une pose au lieu de la pose de repos : un
 genou plié à fond, une jambe levée, le dos penché, les bras baissés. La
-pose est enregistrée avec le projet. Il n'y a pas encore de panneau pour
-elle : un agent IA ou un script la règle avec `avatar.set_pose` (angles
-des articulations en radians, ou une pose prête : `standing`,
-`arms_down`, `knee_bent_left`, `knee_bent_right`, `sitting`) et remet le
-corps au repos avec `avatar.reset_pose`. Un angle au-delà de ce qu'un
-corps peut faire est refusé, avec sa plage.
+pose est enregistrée avec le projet.
+
+Pour la régler vous-même, ouvrez **Corps** puis **Pose** (ou **Pose…**
+dans le menu du personnage qui marche, sur la vue 3D). Le panneau
+s'ouvre à droite : la vue 3D reste visible. Choisissez une pose
+(**Debout**, **Bras le long du corps**, **Genou gauche plié**, **Genou
+droit plié**, **Assis**) ou bougez les curseurs : jambes, colonne, bras
+et cou, chacun en degrés et limité à ce qu'un corps peut faire. Pendant
+que vous glissez un curseur, l'avatar de la vue 3D suit ; le relâcher
+fixe la pose (une seule étape d'annulation). **Symétrie gauche-droite**
+bouge les deux côtés ensemble et **Réinitialiser la pose** remet le corps
+au repos. Une pose remplace tout mouvement : le vêtement est drapé de
+nouveau et le corps se met en pose. Pour que l'avatar bouge de nouveau,
+choisissez un mouvement dans le menu de la vue 3D ; **Immobile** garde la
+pose. Un agent IA ou un script fait de même avec `avatar.set_pose`
+(angles en radians, ou une pose prête) et `avatar.reset_pose` ; un angle
+au-delà de ce qu'un corps peut faire est refusé, avec sa plage.
 
 Le vêtement est placé et coupé sur le corps debout comme toujours ;
 quand vous le drapez, il se ferme d'abord sur le corps debout, puis

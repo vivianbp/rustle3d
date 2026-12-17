@@ -12,6 +12,7 @@ import 'busy.dart';
 import 'design/tokens.dart';
 import 'i18n.dart';
 import 'measurements.dart';
+import 'pose_panel.dart';
 import 'region.dart';
 import 'rust/api/engine.dart';
 import 'rust/api/library.dart';
@@ -222,6 +223,7 @@ Future<void> showBodyPanel(
   Engine engine,
   String libraryDir,
   VoidCallback onChanged,
+  VoidCallback onPose,
 ) {
   return showDialog<void>(
     context: context,
@@ -233,6 +235,7 @@ Future<void> showBodyPanel(
         engine: engine,
         libraryDir: libraryDir,
         onChanged: onChanged,
+        onPose: onPose,
       ),
     ),
   );
@@ -243,11 +246,15 @@ class _BodyPanel extends StatefulWidget {
     required this.engine,
     required this.libraryDir,
     required this.onChanged,
+    required this.onPose,
   });
 
   final Engine engine;
   final String libraryDir;
   final VoidCallback onChanged;
+
+  /// Open the Pose panel (this one closes).
+  final VoidCallback onPose;
 
   @override
   State<_BodyPanel> createState() => _BodyPanelState();
@@ -996,6 +1003,52 @@ class _BodyPanelState extends State<_BodyPanel> {
     );
   }
 
+  /// Opens the Pose panel; says whether the avatar is posed.
+  Widget _poseButton(L l) {
+    final p = Tokens.of(context);
+    final posed = currentPose(widget.engine).isNotEmpty;
+    return Material(
+      color: p.surfaceMuted,
+      borderRadius: BorderRadius.circular(kRadius),
+      child: InkWell(
+        key: const Key('bodyPose'),
+        borderRadius: BorderRadius.circular(kRadius),
+        onTap: () {
+          Navigator.pop(context);
+          widget.onPose();
+        },
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: Space.m,
+            vertical: Space.s,
+          ),
+          child: Row(
+            children: [
+              Icon(Icons.accessibility_new_rounded, color: p.accent),
+              const SizedBox(width: Space.m),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      l.poseTitle,
+                      style: ts(fontSize: 14, fontWeight: FontWeight.w600),
+                    ),
+                    Text(
+                      posed ? l.poseCustom : l.poseResting,
+                      style: ts(fontSize: 12.5, color: p.textMuted),
+                    ),
+                  ],
+                ),
+              ),
+              Icon(Icons.chevron_right_rounded, color: p.textMuted),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   /// Opens or closes the appearance side; says how the body looks now.
   Widget _lookButton(L l) {
     final p = Tokens.of(context);
@@ -1170,6 +1223,8 @@ class _BodyPanelState extends State<_BodyPanel> {
           ),
           const SizedBox(height: Space.m),
           _lookButton(l),
+          const SizedBox(height: Space.s),
+          _poseButton(l),
           const SizedBox(height: Space.l),
           Wrap(
             spacing: Space.m,

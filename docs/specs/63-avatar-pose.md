@@ -13,9 +13,8 @@ O'Sullivan, ACM TOG 27(4), 2008) and our own wording.
 
 Implemented: the pose in the document (schema v40), `avatar.set_pose`
 and `avatar.reset_pose`, five presets, the drape and the views on the
-posed body, on the built-in body and on imported ones. Not done: a panel
-in the app (the pose is set by agents, scripts and the CLI), a chair for
-`sitting`, a timeline.
+posed body, on the built-in body and on imported ones. The app's Pose panel (below). Not done: a chair for
+`sitting`, a timeline, dragging a limb in the 3D view.
 
 ## User story
 
@@ -82,5 +81,18 @@ the result in 3D or in a photo.
   not help; a cloth-aware start (a partly bent knee first, or leggings
   cut for the bend) is the way to look.
 - `sitting` has no chair; the seat's cloth falls through the air.
-- No panel in the app yet, and the app's own motion menu and a pose are
-  not combined: a chosen motion plays from the rest pose.
+- A chosen motion plays from the rest pose, replacing the pose; the app
+  never combines the two.
+
+## The app's Pose panel
+
+Opened from the Body panel (**Pose**) or the motion menu (**Pose…**), on
+the right so the 3D view stays visible. Preset chips, a mirror toggle, a
+reset button and one slider per angle in degrees (ranges as above),
+grouped as legs, spine, arms, neck. Dragging calls `Engine.preview_pose`
+(the body in the 3D view is drawn posed; no document change); releasing
+sends one `avatar.set_pose` (one undo step) and then `Engine.apply_pose`:
+the preview ends, a motion in play is replaced by the pose (the app
+shows pose or motion, never both), the drape starts again from the rest
+body and runs, and the body eases into the pose. With no garment loaded
+the 3D view shows the posed body at once. `avatar.get` reports `pose`.
