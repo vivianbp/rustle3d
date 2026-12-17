@@ -743,6 +743,10 @@
   "fabricTulleBlurb": "A light net, seen through",
   "fabricOrganza": "Organza",
   "fabricOrganzaBlurb": "Sheer and crisp",
+  "fabricLatex": "Latex",
+  "fabricLatexBlurb": "Thin, glossy, very stretchy",
+  "fabricLeather": "Leather",
+  "fabricLeatherBlurb": "Thick and stiff, keeps its folds",
   "edgeLength": "Edge · {length}",
   "@edgeLength": {
     "placeholders": {

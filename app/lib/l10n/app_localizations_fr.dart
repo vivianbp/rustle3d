@@ -1493,6 +1493,18 @@ class LFr extends L {
   String get fabricOrganzaBlurb => 'Transparent, avec de la tenue';
 
   @override
+  String get fabricLatex => 'Latex';
+
+  @override
+  String get fabricLatexBlurb => 'Fin, brillant, très extensible';
+
+  @override
+  String get fabricLeather => 'Cuir';
+
+  @override
+  String get fabricLeatherBlurb => 'Épais et raide, garde ses plis';
+
+  @override
   String edgeLength(String length) {
     return 'Bord · $length';
   }

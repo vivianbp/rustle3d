@@ -1429,6 +1429,18 @@ class LZh extends L {
   String get fabricOrganzaBlurb => '透明挺括';
 
   @override
+  String get fabricLatex => '乳胶';
+
+  @override
+  String get fabricLatexBlurb => '轻薄光亮，极富弹性';
+
+  @override
+  String get fabricLeather => '皮革';
+
+  @override
+  String get fabricLeatherBlurb => '厚实挺括，折痕不消';
+
+  @override
   String edgeLength(String length) {
     return '边 · $length';
   }

@@ -33,8 +33,9 @@ use crate::motion::{Posed, touch};
 use crate::scene::{SimScene, Stack};
 use crate::solver::{
     BAND_COMPLIANCE, CLOSURE_COMPLIANCE, Drift, GRAB_COMPLIANCE, NEAR, SKIN, SUBSTEPS, Solver,
-    StepError, StepStats, closure_target, damped, dihedral, elastic_target, grabbed,
-    hinge_compliance, inflation, sewing, stiffening, stuffing,
+    StepError, StepStats, bend_flow, closure_target, damped, dihedral, elastic_target, grabbed,
+    hardened, hinge_compliance, inflation, sewing, stiffening, stretch_flow, stuffing, wrapped,
+    yielding,
 };
 use crate::untangle::{self, Tangles, Untangling};
 use crate::weld::Welds;
@@ -172,18 +173,14 @@ impl CpuSolver {
         self.welds.fold(&mut self.x);
         let joined = self.welds.inv_mass();
         let h2 = h * h;
-        for m in &self.model.membranes {
-            membrane(&mut self.x, joined, m, h2);
+        let yields = yielding(self.time, !self.model.seams.is_empty());
+        for m in &mut self.model.membranes {
+            membrane(&mut self.x, joined, m, h, yields);
         }
         let stiff = stiffening(self.time, !self.model.seams.is_empty());
-        for hinge in &self.model.hinges {
-            bend(
-                &mut self.x,
-                joined,
-                hinge,
-                hinge_compliance(hinge, stiff),
-                h2,
-            );
+        for hinge in &mut self.model.hinges {
+            let alpha = hinge_compliance(hinge, stiff);
+            bend(&mut self.x, joined, hinge, alpha, h, yields);
         }
         self.press.fill(Vec3::ZERO);
         for link in &self.model.elastics {
@@ -697,20 +694,46 @@ fn stretch(
     );
 }
 
-fn membrane(x: &mut [Vec3], w: &[f32], m: &Membrane, h2: f32) {
+/// A triangle's stretch and shear constraints. Past its yield the rest
+/// lengths of a plastic fabric drift towards the current ones first
+/// (`yields`: not while the garment is sewn).
+fn membrane(x: &mut [Vec3], w: &[f32], m: &mut Membrane, h: f32, yields: bool) {
+    let h2 = h * h;
     let [i0, i1, i2] = m.v.map(|i| i as usize);
     let idx = [i0, i1, i2];
     let deform = |x: &[Vec3], c: Vec2| (x[i1] - x[i0]) * c.x + (x[i2] - x[i0]) * c.y;
-    for (coef, alpha) in [(m.cu, m.alpha_u), (m.cv, m.alpha_v)] {
+    for (k, (coef, alpha)) in [(m.cu, m.alpha_u), (m.cv, m.alpha_v)]
+        .into_iter()
+        .enumerate()
+    {
+        // The coefficients give the stretch against the rest length.
+        let scale = |m: &Membrane| {
+            if k == 0 {
+                m.rest_scale.x
+            } else {
+                m.rest_scale.y
+            }
+        };
+        let coef = coef / scale(m);
         let f = deform(x, coef);
         let len = f.length();
-        if len > 1e-9 {
+        if len > 1e-9 && !(len < 1.0 && m.buckles) {
             let n = f / len;
             let (g1, g2) = (n * coef.x, n * coef.y);
-            if len < 1.0 && m.buckles {
-                continue;
-            }
+            let alpha = hardened(alpha, m.hardening, len - 1.0);
             project(x, w, &idx, &[-(g1 + g2), g1, g2], len - 1.0, alpha / h2);
+        }
+        if yields && m.flow_rate > 0.0 {
+            // Plastic flow, from the strain left after the projection: what
+            // contacts force on the cloth against its stiffness is not a
+            // load it yields to.
+            let strain = deform(x, coef).length() - 1.0;
+            let grown = scale(m) * stretch_flow(strain, m.yield_strain, m.flow_rate, h);
+            if k == 0 {
+                m.rest_scale.x = grown;
+            } else {
+                m.rest_scale.y = grown;
+            }
         }
     }
     let (fu, fv) = (deform(x, m.cu), deform(x, m.cv));
@@ -726,10 +749,130 @@ fn membrane(x: &mut [Vec3], w: &[f32], m: &Membrane, h2: f32) {
     );
 }
 
-fn bend(x: &mut [Vec3], w: &[f32], hinge: &Hinge, alpha: f32, h2: f32) {
+/// A hinge's dihedral constraint towards its rest angle, which follows
+/// the cloth past `yield_bend` (crease memory).
+fn bend(x: &mut [Vec3], w: &[f32], hinge: &mut Hinge, alpha: f32, h: f32, yields: bool) {
     let idx = hinge.v.map(|i| i as usize);
     let Some((theta, grads)) = dihedral(idx.map(|i| x[i])) else {
         return;
     };
-    project(x, w, &idx, &grads, theta, alpha / h2);
+    let mut diff = wrapped(theta - hinge.rest_angle);
+    if yields && hinge.flow_rate > 0.0 {
+        hinge.rest_angle += bend_flow(diff, hinge.yield_bend, hinge.flow_rate, h);
+        diff = wrapped(theta - hinge.rest_angle);
+    }
+    project(x, w, &idx, &grads, diff, alpha / (h * h));
+}
+
+#[cfg(test)]
+mod tests {
+    #![allow(clippy::unwrap_used)]
+    use super::*;
+
+    /// A right triangle of rest legs 1 m along the warp and the weft, its
+    /// weft leg stretched by `stretch`.
+    fn stretched(stretch: f32, flow_rate: f32) -> (Vec<Vec3>, Membrane) {
+        let x = vec![Vec3::ZERO, Vec3::X, Vec3::new(0.0, 1.0 + stretch, 0.0)];
+        let m = Membrane {
+            v: [0, 1, 2],
+            cu: Vec2::new(1.0, 0.0),
+            cv: Vec2::new(0.0, 1.0),
+            alpha_u: 1e-3,
+            alpha_v: 1e-3,
+            alpha_s: 1e-3,
+            buckles: false,
+            hardening: 0.0,
+            yield_strain: 0.08,
+            flow_rate,
+            rest_scale: Vec2::ONE,
+        };
+        (x, m)
+    }
+
+    /// Held at a stretch past its yield, the rest length of a plastic
+    /// cloth drifts to where the strain is the yield, per second whatever
+    /// the substeps; an elastic cloth keeps its rest length.
+    #[test]
+    fn the_rest_length_drifts_past_the_yield() {
+        for substep in [1.0 / 600.0, 1.0 / 1800.0, 1.0 / 5400.0] {
+            let (x, mut m) = stretched(0.2, 1.0);
+            // Held in place: no mass, only the drift.
+            let held = vec![0.0; 3];
+            let mut x = x;
+            for _ in 0..(3.0 / substep) as usize {
+                membrane(&mut x, &held, &mut m, substep, true);
+            }
+            assert!(
+                (m.rest_scale.y - 1.2 / 1.08).abs() < 0.01,
+                "h = {substep}: {}",
+                m.rest_scale
+            );
+            // The warp was not stretched.
+            assert_eq!(m.rest_scale.x, 1.0);
+        }
+        let (mut x, mut m) = stretched(0.2, 0.0);
+        for _ in 0..1800 {
+            membrane(&mut x, &[0.0; 3], &mut m, 1.0 / 600.0, true);
+        }
+        assert_eq!(m.rest_scale, Vec2::ONE);
+        // Nor while the garment is sewn.
+        let (mut x, mut m) = stretched(0.2, 1.0);
+        membrane(&mut x, &[0.0; 3], &mut m, 1.0 / 600.0, false);
+        assert_eq!(m.rest_scale, Vec2::ONE);
+    }
+
+    /// Below its yield nothing flows: the cloth hanging under its own
+    /// weight does not creep.
+    #[test]
+    fn nothing_drifts_below_the_yield() {
+        let (mut x, mut m) = stretched(0.05, 1.0);
+        for _ in 0..1800 {
+            membrane(&mut x, &[0.0; 3], &mut m, 1.0 / 600.0, true);
+        }
+        assert_eq!(m.rest_scale, Vec2::ONE);
+    }
+
+    /// The rest angle of a hinge folded past its yield follows the cloth
+    /// to the yield from it (crease memory).
+    #[test]
+    fn a_fold_sets_past_its_yield() {
+        let fold = |angle: f32, rate: f32| {
+            // Two triangles hinged on the x axis, folded by `angle`.
+            let mut x = vec![
+                Vec3::new(0.0, 1.0, 0.0),
+                Vec3::new(0.0, -angle.cos(), angle.sin()),
+                Vec3::new(-1.0, 0.0, 0.0),
+                Vec3::new(1.0, 0.0, 0.0),
+            ];
+            let mut hinge = Hinge {
+                v: [0, 1, 2, 3],
+                alpha: 1.0,
+                alpha_sewing: 1.0,
+                yield_bend: 0.3,
+                flow_rate: rate,
+                rest_angle: 0.0,
+            };
+            let theta = dihedral([x[0], x[1], x[2], x[3]]).unwrap().0;
+            for _ in 0..10800 {
+                bend(&mut x, &[0.0; 4], &mut hinge, 1.0, 1.0 / 1800.0, true);
+            }
+            (theta, hinge.rest_angle)
+        };
+        let (theta, rest) = fold(1.0, 1.0);
+        assert!(theta.abs() > 0.5, "folded by {theta}");
+        assert!(
+            (rest - (theta - 0.3 * theta.signum())).abs() < 0.02,
+            "rest angle {rest} for a fold of {theta}"
+        );
+        assert_eq!(fold(1.0, 0.0).1, 0.0);
+        // A gentle bend under the yield is not remembered.
+        assert_eq!(fold(0.2, 1.0).1, 0.0);
+    }
+
+    #[test]
+    fn hardening_stiffens_tension_only() {
+        assert_eq!(hardened(2.0, 0.0, 0.7), 2.0);
+        assert_eq!(hardened(2.0, 8.0, -0.5), 2.0);
+        assert!((hardened(2.0, 8.0, 0.5) - 2.0 / 3.0).abs() < 1e-6);
+    }
 }

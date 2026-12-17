@@ -169,12 +169,21 @@ impl Fabric {
             Fabric::Wool => (Weave::Twill, 2.4),
             Fabric::Tulle => (Weave::Plain, 1.6),
             Fabric::Organza => (Weave::Plain, 0.4),
+            // No threads: latex is smooth, leather has a faint grain
+            // (no hide texture here, a fine plain weave stands for it).
+            Fabric::Latex => (Weave::Plain, 0.4),
+            Fabric::Leather => (Weave::Plain, 0.8),
+        };
+        let strength = match self {
+            Fabric::Latex => 0.0,
+            Fabric::Leather => 0.25,
+            _ => 1.0,
         };
         Relief {
             source: ReliefSource::Weave(weave),
             width_mm,
             height_mm: None,
-            strength: 1.0,
+            strength,
         }
     }
 }

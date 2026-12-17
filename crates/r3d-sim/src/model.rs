@@ -30,6 +30,14 @@ pub struct Membrane {
     /// there gathers in folds finer than the mesh rather than compresses
     /// (Choi and Ko 2002).
     pub buckles: bool,
+    /// Strain stiffening, yield strain and flow rate of the fabric
+    /// ([`crate::FabricParams`]).
+    pub hardening: f32,
+    pub yield_strain: f32,
+    pub flow_rate: f32,
+    /// How much longer than on the pattern the plastic flow has made the
+    /// warp and weft rest lengths (1: not at all).
+    pub rest_scale: Vec2,
 }
 
 /// Around a point of a buttoned band and its point on the other band,
@@ -70,6 +78,12 @@ pub struct Hinge {
     /// [`SEWING_STIFFENING`] times stiffer then, except where an elastic
     /// gathers it (docs/physics.md, "Stiffer while sewn").
     pub alpha_sewing: f32,
+    /// Plasticity: the dihedral angle (rad) past which the rest angle
+    /// follows the cloth, and how fast (1/s; 0: never).
+    pub yield_bend: f32,
+    pub flow_rate: f32,
+    /// The rest angle (rad): flat until the cloth has set in a crease.
+    pub rest_angle: f32,
 }
 
 /// No seam partner (in [`Model::partner`]).
@@ -247,6 +261,10 @@ impl Model {
                 alpha_v: 1.0 / (fabric.stretch_weft * area),
                 alpha_s: 1.0 / (fabric.shear * area),
                 buckles: gathers(t),
+                hardening: fabric.hardening,
+                yield_strain: fabric.yield_strain,
+                flow_rate: fabric.flow_rate,
+                rest_scale: Vec2::ONE,
             });
             for i in t.vertices {
                 let i = i as usize;
@@ -294,6 +312,11 @@ impl Model {
                             v: [opp0, opp, a0, b0],
                             alpha: 1.0 / k,
                             alpha_sewing: 1.0 / (k * sewing),
+                            // Two fabrics set in a crease only as fast
+                            // as the slower, past the stiffer's yield.
+                            yield_bend: fabric_a.yield_bend.max(fabric_b.yield_bend),
+                            flow_rate: fabric_a.flow_rate.min(fabric_b.flow_rate),
+                            rest_angle: 0.0,
                         });
                     }
                 } else {

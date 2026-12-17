@@ -3,7 +3,7 @@ Traduction française de user-guide.md (la source fait foi), publiée sur
 app.rustle3d.com. Elle suit le guide anglais dans le même commit ; après
 l'avoir mise à jour : ./scripts/guide-hash.sh --write (check.sh échoue tant
 que source-sha256 n'est pas le hash du guide anglais).
-source-sha256: 87e1d08a6a7c86cb
+source-sha256: eadc16519685de1b
 -->
 
 # Guide d’utilisation de Rustle3D
@@ -769,9 +769,15 @@ miroir liée doit d’abord être déliée.
 ## Le tissu et les vêtements
 Quand rien n’est sélectionné, le panneau de droite liste les vêtements du
 projet : choisissez le tissu de chacun (coton, denim, jersey, soie, laine,
-tulle, organza). Le tulle et l’organza sont transparents : le corps et les
-vêtements du dessous se voient au travers, moins là où le tissu se
-superpose.
+tulle, organza, latex, cuir). Le tulle et l’organza sont transparents : le
+corps et les vêtements du dessous se voient au travers, moins là où le tissu
+se superpose.
+Le latex est une feuille de caoutchouc fine et brillante, très extensible et
+d’autant plus raide qu’elle est étirée : coupez une pièce plus petite que le
+corps et elle l’épouse (les leggings le font). Le cuir est épais, lourd et
+raide, et s’étire à peine ; il garde les plis du tombé, et un étirement de
+plus de quelques pour cent reste, donc un tombé qui a été tiré ne reprend
+pas sa forme.
 Le panneau d’une pièce sélectionnée montre aussi le tissu de son vêtement ;
 le changer là change toutes les pièces de ce vêtement.
 Le tissu change la façon dont un vêtement tombe et son aspect ; le tombé

@@ -96,7 +96,7 @@ fn colors_and_fabrics_are_validated() {
     assert_eq!(err.message().code, "invalid.format");
     let err = run(
         &mut s,
-        json!({"type": "garment.set_fabric", "fabric": "leather"}),
+        json!({"type": "garment.set_fabric", "fabric": "velvet"}),
     )
     .unwrap_err();
     assert_eq!(err.message().code, "malformed");

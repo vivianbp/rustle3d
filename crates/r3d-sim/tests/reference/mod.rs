@@ -461,6 +461,81 @@ pub fn jersey_stretches_more_along_the_weft(make: Make) {
     );
 }
 
+/// A 6 × 30 cm strip hung by its top edge: its cloth is `fabric`.
+fn strip(fabric: r3d_sim::FabricParams) -> SimScene {
+    let n = 13;
+    let mut scene = sheet(0.06, 0.3, n, Vec2::Y, |r| Vec3::new(r.x, 1.0 + r.y, 0.0));
+    scene.fabrics = vec![fabric];
+    for i in 0..n {
+        scene.particles[n * (n - 1) + i].pinned = true;
+    }
+    scene
+}
+
+/// How far below its rest length the hem of a heavy strip hangs after
+/// 5 s: stiffening makes the same load stretch it less.
+pub fn strain_stiffening_limits_the_stretch(make: Make) {
+    let hang = |hardening: f32| {
+        let fabric = r3d_sim::FabricParams {
+            // A weight that pulls a soft fabric 90 % long at the top.
+            density: 120.0,
+            hardening,
+            ..FabricPreset::Latex.params()
+        };
+        1.0 - min_y(&*run(make, strip(fabric), 5.0))
+    };
+    let (soft, hard) = (hang(0.0), hang(8.0));
+    eprintln!("hem drops {soft:.3} m without stiffening, {hard:.3} m with");
+    assert!(soft > 0.05, "the load barely stretched the strip: {soft} m");
+    assert!(
+        hard > 0.0 && hard < 0.75 * soft,
+        "{hard} m against {soft} m"
+    );
+}
+
+/// How far below its rest length the hem of a strip of `fabric` hangs
+/// once its hem has been held 20 % too low for 4 s and let go.
+fn set_after_a_stretch(make: Make, fabric: r3d_sim::FabricParams) -> f32 {
+    let mut s = make(strip(fabric));
+    let hem = 6;
+    let start = s.positions()[hem];
+    s.grab(hem);
+    s.move_grab(start - Vec3::Y * 0.06);
+    for _ in 0..240 {
+        s.step(1.0 / 60.0).unwrap();
+    }
+    s.release();
+    for _ in 0..120 {
+        s.step(1.0 / 60.0).unwrap();
+    }
+    assert!(s.positions().iter().all(|p| p.is_finite()));
+    1.0 - min_y(&*s)
+}
+
+/// Leather keeps part of a stretch past its yield; the same cloth with
+/// no plastic flow, and a cotton, go back to their length.
+pub fn plastic_cloth_keeps_a_stretch(make: Make) {
+    let leather = r3d_sim::FabricParams {
+        // Soft enough for the grab to stretch it.
+        stretch_warp: 2000.0,
+        stretch_weft: 2000.0,
+        ..FabricPreset::Leather.params()
+    };
+    let set = set_after_a_stretch(make, leather);
+    let elastic = set_after_a_stretch(
+        make,
+        r3d_sim::FabricParams {
+            flow_rate: 0.0,
+            ..leather
+        },
+    );
+    let cotton = set_after_a_stretch(make, FabricPreset::Cotton.params());
+    eprintln!("set {set:.4} m, without flow {elastic:.4} m, cotton {cotton:.4} m");
+    assert!(set > 0.01, "leather went back: {set} m");
+    assert!(elastic < 0.005, "no flow, yet set {elastic} m");
+    assert!(cotton < 0.005, "cotton set {cotton} m");
+}
+
 pub fn stacked_sheets_do_not_pass_through_each_other(make: Make) {
     let n = 15;
     let lower = sheet(0.3, 0.3, n, Vec2::Y, |r| Vec3::new(r.x, 0.1, r.y));

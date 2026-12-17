@@ -41,7 +41,7 @@ use r3d_sim::selfcollide::MARGIN;
 use r3d_sim::solver::{
     BAND_COMPLIANCE, CLOSING_SPEED, CLOSURE_COMPLIANCE, Drift, GRAB_COMPLIANCE, NEAR,
     SETTLING_DAMPING, SETTLING_SPEED, SEWING_TIME, SKIN, SUBSTEPS, StepError, StepStats, gathering,
-    grabbed, inflation, sewing, stiffening,
+    grabbed, inflation, sewing, stiffening, yielding,
 };
 use r3d_sim::untangle::{Tangles, UNTANGLE_GAP, Untangling};
 use r3d_sim::weld::{Welds, all_welded};
@@ -143,6 +143,8 @@ struct GpuMembrane {
     v: [u32; 4],
     coef: [f32; 4],
     alpha: [f32; 4],
+    /// Strain hardening, yield strain, flow rate.
+    plastic: [f32; 4],
 }
 
 /// A point a triangle is found by (r3d-sim `Probe`).
@@ -228,6 +230,10 @@ mod bind {
     pub const TRI_CELL_COUNT: u32 = 37;
     pub const TRI_CELL_START: u32 = 38;
     pub const TRI_SORTED: u32 = 39;
+    /// Plasticity's state, written by the kernels: per membrane its rest
+    /// lengths' factors, per hinge its rest angle.
+    pub const MEMBRANE_REST: u32 = 40;
+    pub const HINGE_REST: u32 = 41;
     /// Bindings the kernels only read.
     pub const READ_ONLY: [u32; 22] = [
         PDATA, MEMBRANES, HINGES, SEAMS, EDGE_ROWS, SEWN, EXCLUDED, SDF_SLOTS, SDF_VALUES, GRAB,
@@ -291,8 +297,8 @@ mod kernel {
 
     pub const ALL: [(&str, &[u32]); 36] = [
         ("predict", &[X, PREV, VEL, PDATA]),
-        ("membrane", &[X, MEMBRANES, WELDS]),
-        ("hinge", &[X, HINGES, WELDS]),
+        ("membrane", &[X, MEMBRANES, WELDS, MEMBRANE_REST]),
+        ("hinge", &[X, HINGES, WELDS, HINGE_REST]),
         ("seam", &[X, SEAMS, WELDS]),
         ("pull", &[X, PDATA, GRAB]),
         (
@@ -905,6 +911,7 @@ impl GpuSolver {
                     m.alpha_s,
                     if m.buckles { 1.0 } else { 0.0 },
                 ],
+                plastic: [m.hardening, m.yield_strain, m.flow_rate, 0.0],
             })
             .collect();
         let (hinge_order, hinge_ranges) = colour(
@@ -916,7 +923,7 @@ impl GpuSolver {
             .filter_map(|k| model.hinges.get(*k))
             .map(|h| GpuHinge {
                 v: h.v,
-                alpha: [h.alpha, h.alpha_sewing, 0.0, 0.0],
+                alpha: [h.alpha, h.alpha_sewing, h.yield_bend, h.flow_rate],
             })
             .collect();
         let (seam_order, seam_ranges) =
@@ -1290,6 +1297,22 @@ impl GpuSolver {
             (
                 bind::GATHERED,
                 storage("layer gathered", bytemuck::cast_slice(&start), U::empty()),
+            ),
+            (
+                bind::MEMBRANE_REST,
+                storage(
+                    "cloth rest lengths",
+                    bytemuck::cast_slice(&vec![[1f32; 2]; membranes.len()]),
+                    U::empty(),
+                ),
+            ),
+            (
+                bind::HINGE_REST,
+                storage(
+                    "cloth rest angles",
+                    bytemuck::cast_slice(&vec![0f32; hinges.len()]),
+                    U::empty(),
+                ),
             ),
         ]
         .into_iter()
@@ -1793,7 +1816,7 @@ impl Solver for GpuSolver {
                     gathering(t),
                     self.pressure * inflation(t),
                     stiffening(t, self.has_seams),
-                    0.0,
+                    f32::from(yielding(t, self.has_seams)),
                 ],
                 drift: if s == 0 { drift } else { [[0.0; 4]; 3] },
             };

@@ -846,6 +846,15 @@ measurement-based calibration on the roadmap.
 | Wool (suiting) | 260 | 0.60 | 10000 / 8000 | 60 | 3 % | 20 / 15 | 0.45 |
 | Tulle | 25 | 0.25 | 3000 / 2500 | 20 | – | 10 | 0.30 |
 | Organza | 40 | 0.15 | 5000 / 4000 | 25 | – | 25 | 0.30 |
+| Latex | 470 | 0.50 | 400 / 400 | 130 | – | 17 | 0.80 |
+| Leather | 900 | 1.00 | 30000 / 25000 | 300 | – | 1100 | 0.60 |
+
+Latex also has a strain hardening of 8; leather a yield strain of 8 %, a
+yield bend of 0.3 rad and a flow rate of 1 per second ("Stretch fabrics
+and leather" below). The "stretch limit" column of §3's table is a design
+note: the solver has no strain limit constraint (the "never written" in
+"Welded seams"); woven cloth is held by its high stiffness, and leather,
+"nearly inextensible", the same way (30 000 N/m, with its yield on top).
 
 Shear k_s is an order of magnitude below tension, as measured on wovens
 (Kawabata shear rigidity ≈ 0.5–2 gf/cm/° ≈ 30–110 N/m for shirtings and
@@ -856,6 +865,112 @@ vertices and the back of a dress set in crumples a few triangles wide
 from 10 to 30 µN·m (a firm cotton): at 25 mm spacing the mesh cannot
 show folds finer than a few centimetres anyway. Measured on the dress
 after 4 s; the skirt still holds at the waist.
+
+### Stretch fabrics and leather (latex, leather)
+
+Two behaviours the cloth model lacked, both off (parameter 0) in every
+preset but these two, so every earlier preset is bit-identical. Both are
+simple laws in the constraints' own terms, not a finite-element material;
+their parameters are order-of-magnitude estimates to calibrate.
+
+**Strain stiffening** (`hardening`, `h`). Rubber is nearly linear to a few
+tens of per cent, then stiffens steeply as its chains straighten
+(Treloar [48]; Gent's one-parameter law [49] has the stiffness diverge at
+a limiting stretch). The membrane's warp and weft stretch constraints
+(`C = |F u| − 1`, energy ½ k A C²) take the secant stiffness
+`k (1 + h ε²)` in tension (`ε = C > 0`; in compression it stays `k`, so
+folds stay soft): the compliance used in the XPBD update is
+`α / (1 + h ε²)`, evaluated at the strain of the current iterate
+(`solver::hardened`). That is a Duffing-type hardening spring, the first
+term of the upturn, not Gent's law. Latex takes `h = 8`: its stiffness
+triples at 50 % strain and is nine times larger at 100 %. Real latex
+sheet is almost linear up to 100 % and stiffens beyond about 200 %; the
+upturn is brought to the garment's range because the solver has no
+strain limit for stretch fabrics and a worn latex garment is rarely taken
+past 100 %. Checked by a strip hung under a load that pulls a soft
+strip 90 % long: its hem drops 0.135 m without hardening and 0.075 m with
+(`strain_stiffening_limits_the_stretch`, CPU and GPU).
+
+**Plasticity** (`yield_strain`, `yield_bend`, `flow_rate`). A hide taken
+past its yield keeps part of the deformation; a fold stays folded. The
+rest shape drifts towards the current shape, as the plastic flow of a
+solid does in the graphics literature (O'Brien, Bargteil and Hodgins
+[50] for the yield and the flow of the strain past it; Bargteil, Wojtan,
+Hodgins and Turk [51] for the plastic strain's update by a rate times
+the excess over the yield). Ours is a 1-D simplification of those, per
+constraint rather than a plastic strain tensor per element:
+
+- Stretch: each triangle keeps, for its warp and its weft, a factor `s`
+  by which the rest length has grown (1 on the pattern; the stretch
+  constraint's coefficients are divided by it). In a substep `h`, right
+  after the constraint's own projection, when the tensile strain left
+  `ε = |F u| / s − 1` exceeds `yield_strain`,
+  `s ← s (1 + flow_rate · h · (ε − yield_strain))`
+  (`solver::stretch_flow`). Only tension flows: cloth squeezed beyond
+  its yield buckles into folds instead (bending takes it).
+- Bending: each hinge keeps a rest angle `θ₀` (flat at first, the
+  dihedral constraint's target). When `|θ − θ₀|` exceeds `yield_bend`,
+  `θ₀ ← θ₀ + flow_rate · h · (|θ − θ₀| − yield_bend) · sign(θ − θ₀)`
+  (`solver::bend_flow`): the crease memory. Two fabrics sharing a hinge
+  use the slower rate and the larger yield.
+- The strain is read after the projection, not before it. Read before,
+  a leather skirt crept: its waist ring, too tight for an inextensible
+  hide, carried 1 % of its triangles at 8–34 % strain in steady state (the
+  body's contacts against the stiff cloth, one iteration a substep), the
+  yield relaxed them, and an A-line and a circle skirt sank 1–2.6 cm in
+  8 s (at a rate of 1 and of 0.2 per second alike); read after, they
+  keep the place the elastic cloth has (top and hem identical to 1 cm
+  over 5 s, and equal to the same skirt with the flow off). The price is that
+  the yield is on the residual strain the solver could not resolve, which
+  falls with the cloth's stiffness against the load: an effective yield
+  above the nominal 8 % for a grab-stretched strip (a simplification;
+  to calibrate).
+- The rate is per second of simulated time, multiplied by the substep
+  `h` in each update, so it does not depend on the substep count (a
+  previous attempt with a per-substep rate crept with the number of
+  substeps and let garments slide). A unit test holds a stretch for 3 s
+  at three substep lengths and gets the same drifted rest length
+  (`the_rest_length_drifts_past_the_yield`): the strain decays towards the
+  yield with time constant `1 / flow_rate`, so after 3 s a 20 % stretch
+  of a held, unprojected triangle has set to 1.2 / 1.08 = 1.11 times the
+  pattern's rest length.
+- Nothing yields while the garment is sewn and its bending stiffened
+  (the first `SEWING_TIME + RELAXING_TIME` = 1 s, `solver::yielding`):
+  the seams pull the cloth hard then, and what it set into would be the
+  start's stress rather than the drape's.
+- Leather: yield 8 % membrane strain; yield bend 0.3 rad (17°) between
+  two triangles of the mesh, so the mild curvature of a skirt on hips
+  (about 0.15 rad per 25 mm edge) is below it while a sharp fold is
+  kept; flow rate 1 per second. The yield bend depends on the mesh
+  spacing (the angle between neighbouring triangles). Latex does not
+  flow: it recovers.
+
+Hanging from the waist stretches the cloth well below its yield, so a
+leather skirt neither creeps nor sags (`latex_and_leather_skirts_stay_on_the_hips`:
+the straight, A-line and circle skirts at 3 s and at 8 s, top and hem within
+1 cm; and the loose-waist skirt of "Welded seams" in leather).
+
+On the GPU the factors are a buffer of two floats per membrane and the
+rest angles one of a float per hinge, written by the `membrane` and `hinge`
+kernels (a constraint is alone in its colour for its own state, so no two
+invocations touch the same entry); the weld rewrite of the constraint
+buffers does not touch them. `step.sewing.w` says whether cloth may yield.
+Checked by `plastic_cloth_keeps_a_stretch` on both backends (a strip
+held 20 % too long for 4 s and let go: the leather keeps 1.6 cm of its
+30 cm; the same cloth without flow 0.3 mm; a cotton, none) and by
+`latex_and_leather_drape_on_the_gpu_as_on_the_cpu`.
+
+Parameters (our estimates from general materials knowledge): latex, a
+0.5 mm sheet of natural rubber at about 0.95 g/cm³ (470 g/m²); a secant
+modulus near 1 MPa and so about 400 N/m (E t) in the plane, a third of
+it in shear (an incompressible sheet: G = E / 3); bending E t³ / 12
+(1 − ν²) ≈ 17 µN·m; high friction against skin. Leather, a 1 mm garment
+leather at 0.9 g/cm³ (900 g/m²); tensile modulus tens of MPa, taken as
+30 000 N/m, and a bending length near 5 cm, 1 100 µN·m (a flexural
+modulus much below its tensile one, as for hides: soft garment leather
+folds easily). Use latex with a negative ease (`elastic shortens by a
+ratio`, M34) so that it hugs the body: cut smaller, it holds by
+stretching, as the leggings template does.
 
 ### Measured fabrics (spec 49)
 
@@ -1934,5 +2049,9 @@ positions alone, so the CPU and GPU results read alike:
 45. H. Wang, J. O'Brien, R. Ramamoorthi. *Multi-Resolution Isotropic Strain Limiting.* SIGGRAPH Asia 2010.
 46. C. Giles, E. Diaz, C. Yuksel. *Augmented Vertex Block Descent.* ACM TOG 44 (SIGGRAPH 2025).
 47. E. Grinspun, A. N. Hirani, M. Desbrun, P. Schröder. *Discrete Shells.* SCA 2003.
+48. L. R. G. Treloar. *The Physics of Rubber Elasticity*, 3rd ed. Oxford University Press, 1975 (the stress–stretch curve of vulcanised natural rubber: nearly linear at moderate stretch, a steep upturn at large stretch).
+49. A. N. Gent. *A New Constitutive Relation for Rubber.* Rubber Chemistry and Technology 69(1), 1996 (strain stiffening towards a limiting stretch).
+50. J. F. O'Brien, A. W. Bargteil, J. K. Hodgins. *Graphical Modeling and Animation of Ductile Fracture.* SIGGRAPH 2002 (a plastic strain that flows once the elastic strain exceeds a yield).
+51. A. W. Bargteil, C. Wojtan, J. K. Hodgins, G. Turk. *A Finite Element Method for Animating Large Viscoplastic Flow.* SIGGRAPH 2007 (plastic strain updated from the excess over the yield).
 
 Reading order for contributors: [1] → [2] → [3] → [4] → [5] → [7] → [8] → [6].

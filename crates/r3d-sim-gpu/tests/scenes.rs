@@ -65,6 +65,16 @@ fn jersey_stretches_more_along_the_weft() {
 }
 
 #[test]
+fn strain_stiffening_limits_the_stretch() {
+    on_gpu(reference::strain_stiffening_limits_the_stretch);
+}
+
+#[test]
+fn plastic_cloth_keeps_a_stretch() {
+    on_gpu(reference::plastic_cloth_keeps_a_stretch);
+}
+
+#[test]
 fn a_sheet_caught_through_another_comes_apart() {
     on_gpu(reference::a_sheet_caught_through_another_comes_apart);
 }

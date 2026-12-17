@@ -1489,6 +1489,18 @@ class LIt extends L {
   String get fabricOrganzaBlurb => 'Trasparente e sostenuta';
 
   @override
+  String get fabricLatex => 'Lattice';
+
+  @override
+  String get fabricLatexBlurb => 'Sottile, lucido, molto elastico';
+
+  @override
+  String get fabricLeather => 'Pelle';
+
+  @override
+  String get fabricLeatherBlurb => 'Spessa e rigida, mantiene le pieghe';
+
+  @override
   String edgeLength(String length) {
     return 'Bordo · $length';
   }

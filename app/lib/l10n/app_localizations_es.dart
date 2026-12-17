@@ -1487,6 +1487,18 @@ class LEs extends L {
   String get fabricOrganzaBlurb => 'Transparente y con cuerpo';
 
   @override
+  String get fabricLatex => 'Látex';
+
+  @override
+  String get fabricLatexBlurb => 'Fino, brillante, muy elástico';
+
+  @override
+  String get fabricLeather => 'Cuero';
+
+  @override
+  String get fabricLeatherBlurb => 'Grueso y rígido, conserva sus pliegues';
+
+  @override
   String edgeLength(String length) {
     return 'Borde · $length';
   }

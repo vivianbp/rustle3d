@@ -21,6 +21,23 @@ pub struct FabricParams {
     pub friction: f32,
     /// Velocity damping per second (0–1).
     pub damping: f32,
+    /// Strain stiffening: along the warp or weft, in tension, the
+    /// stiffness is `k (1 + hardening ε²)` at strain `ε` (docs/physics.md,
+    /// "Stretch fabrics and leather"). 0: constant stiffness.
+    #[serde(default)]
+    pub hardening: f32,
+    /// Plasticity: the strain (tension, along warp or weft) past which
+    /// the rest length drifts towards the current one.
+    #[serde(default)]
+    pub yield_strain: f32,
+    /// Plasticity of bending: the dihedral angle (rad) from the rest
+    /// angle past which the rest angle drifts towards the current one.
+    #[serde(default)]
+    pub yield_bend: f32,
+    /// How fast the rest shape drifts past a yield, per second of
+    /// simulated time (not per substep). 0: no plasticity.
+    #[serde(default)]
+    pub flow_rate: f32,
 }
 
 /// Topstitched cloth bends this much harder: the thread and the seam
@@ -82,6 +99,10 @@ pub fn interfacing(make: InterfacingMake, weight: InterfacingWeight) -> FabricPa
         bending: bend * 1e-6,
         friction: 0.0,
         damping: 0.0,
+        hardening: 0.0,
+        yield_strain: 0.0,
+        yield_bend: 0.0,
+        flow_rate: 0.0,
     }
 }
 
@@ -141,10 +162,12 @@ pub enum FabricPreset {
     Wool,
     Tulle,
     Organza,
+    Latex,
+    Leather,
 }
 
 impl FabricPreset {
-    pub const ALL: [FabricPreset; 7] = [
+    pub const ALL: [FabricPreset; 9] = [
         FabricPreset::Cotton,
         FabricPreset::Denim,
         FabricPreset::Jersey,
@@ -152,6 +175,8 @@ impl FabricPreset {
         FabricPreset::Wool,
         FabricPreset::Tulle,
         FabricPreset::Organza,
+        FabricPreset::Latex,
+        FabricPreset::Leather,
     ];
 
     /// Initial estimates from general textile knowledge (fabric weights,
@@ -173,6 +198,28 @@ impl FabricPreset {
             // Crisp: the bending length of a light canvas (about 4 cm) at
             // a third of a cotton's weight.
             FabricPreset::Organza => (40.0, 0.15, 5000.0, 4000.0, 25.0, 25.0, 0.30),
+            // A 0.5 mm sheet of natural rubber (about 0.95 g/cm³): a
+            // secant modulus near 1 MPa gives about 400 N/m per unit
+            // strain, a third of it in shear (incompressible: G = E/3),
+            // and a plate's bending E t³ / 12 (1 − ν²) about 17 µN·m.
+            // Grips skin.
+            FabricPreset::Latex => (470.0, 0.50, 400.0, 400.0, 130.0, 17.0, 0.80),
+            // A 1 mm garment leather, 0.9 g/cm³: tensile modulus tens of
+            // MPa (30 000 N/m, as a heavy denim and beyond) and a
+            // bending length near 5 cm (1 100 µN·m), far stiffer than
+            // its plate formula's flexural modulus would give for cloth.
+            FabricPreset::Leather => (900.0, 1.00, 30000.0, 25000.0, 300.0, 1100.0, 0.60),
+        };
+        // (hardening, yield strain, yield bend rad, flow rate 1/s)
+        let (hardening, yield_strain, yield_bend, flow_rate) = match self {
+            // Rubber stiffens steeply near its limit: the upturn is
+            // brought to 50–100 % because the model has no strain limit
+            // for stretch fabrics (docs/physics.md). Strong recovery:
+            // no plasticity.
+            FabricPreset::Latex => (8.0, 0.0, 0.0, 0.0),
+            // Yields at 8 % and keeps its folds beyond 0.3 rad.
+            FabricPreset::Leather => (0.0, 0.08, 0.3, 1.0),
+            _ => (0.0, 0.0, 0.0, 0.0),
         };
         FabricParams {
             density: gsm / 1000.0,
@@ -184,6 +231,10 @@ impl FabricPreset {
             friction,
             // Mostly air drag: light cloth settles within a couple of seconds.
             damping: 1.0,
+            hardening,
+            yield_strain,
+            yield_bend,
+            flow_rate,
         }
     }
 }

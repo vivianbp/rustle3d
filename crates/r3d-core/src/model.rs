@@ -638,6 +638,11 @@ pub enum Fabric {
     Tulle,
     /// A thin, crisp, sheer plain weave.
     Organza,
+    /// A thin rubber sheet: very stretchy, stiffening as it stretches,
+    /// glossy, grips the skin.
+    Latex,
+    /// A thick, heavy hide: stiff, hardly stretches, sets in its folds.
+    Leather,
 }
 
 /// How a fabric looks: shared by the 3D view, the photorealistic renderer
@@ -669,7 +674,7 @@ pub struct FabricLook {
 
 impl Fabric {
     /// Every fabric, in the order front-ends list them.
-    pub const ALL: [Fabric; 7] = [
+    pub const ALL: [Fabric; 9] = [
         Fabric::Cotton,
         Fabric::Denim,
         Fabric::Jersey,
@@ -677,6 +682,8 @@ impl Fabric {
         Fabric::Wool,
         Fabric::Tulle,
         Fabric::Organza,
+        Fabric::Latex,
+        Fabric::Leather,
     ];
 
     /// The fabric's usual weight (g/m²), general textile knowledge; the
@@ -690,6 +697,8 @@ impl Fabric {
             Fabric::Wool => 260.0,
             Fabric::Tulle => 25.0,
             Fabric::Organza => 40.0,
+            Fabric::Latex => 470.0,
+            Fabric::Leather => 900.0,
         }
     }
 
@@ -703,6 +712,9 @@ impl Fabric {
             Fabric::Wool => (0x5F5B58, 0.9, 0.9, 0.95, 0.1, 0.05),
             Fabric::Tulle => (0xF1E4E0, 0.4, 0.5, 0.7, 0.2, 0.3),
             Fabric::Organza => (0xE8D3CF, 1.2, 0.3, 0.35, 0.7, 0.3),
+            // Glossy: a sharp, strong reflection and almost no sheen.
+            Fabric::Latex => (0x1B1B20, 0.1, 0.3, 0.15, 1.0, 0.02),
+            Fabric::Leather => (0x5A3826, 0.3, 0.5, 0.55, 0.45, 0.0),
         };
         let openness = match self {
             Fabric::Tulle => 0.7,

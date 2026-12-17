@@ -1483,6 +1483,18 @@ class LEn extends L {
   String get fabricOrganzaBlurb => 'Sheer and crisp';
 
   @override
+  String get fabricLatex => 'Latex';
+
+  @override
+  String get fabricLatexBlurb => 'Thin, glossy, very stretchy';
+
+  @override
+  String get fabricLeather => 'Leather';
+
+  @override
+  String get fabricLeatherBlurb => 'Thick and stiff, keeps its folds';
+
+  @override
   String edgeLength(String length) {
     return 'Edge · $length';
   }

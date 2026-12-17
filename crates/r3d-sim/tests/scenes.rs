@@ -73,6 +73,16 @@ fn grabbed_cloth_follows_the_hand_and_falls_when_released() {
 }
 
 #[test]
+fn strain_stiffening_limits_the_stretch() {
+    reference::strain_stiffening_limits_the_stretch(&cpu);
+}
+
+#[test]
+fn plastic_cloth_keeps_a_stretch() {
+    reference::plastic_cloth_keeps_a_stretch(&cpu);
+}
+
+#[test]
 fn simulation_is_deterministic() {
     let make = || {
         let mut scene = sheet(0.3, 0.3, 11, Vec2::Y, |r| Vec3::new(r.x, 0.4, r.y));

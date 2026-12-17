@@ -4895,6 +4895,16 @@ Choose what the garment is made of: cotton, denim, jersey, silk, wool, or the sh
           "const": "organza",
           "description": "A thin, crisp, sheer plain weave.",
           "type": "string"
+        },
+        {
+          "const": "latex",
+          "description": "A thin rubber sheet: very stretchy, stiffening as it stretches,\nglossy, grips the skin.",
+          "type": "string"
+        },
+        {
+          "const": "leather",
+          "description": "A thick, heavy hide: stiff, hardly stretches, sets in its folds.",
+          "type": "string"
         }
       ]
     },
@@ -5935,6 +5945,16 @@ Add a garment to the project, in its own fabric and colour, worn over the others
         {
           "const": "organza",
           "description": "A thin, crisp, sheer plain weave.",
+          "type": "string"
+        },
+        {
+          "const": "latex",
+          "description": "A thin rubber sheet: very stretchy, stiffening as it stretches,\nglossy, grips the skin.",
+          "type": "string"
+        },
+        {
+          "const": "leather",
+          "description": "A thick, heavy hide: stiff, hardly stretches, sets in its folds.",
           "type": "string"
         }
       ]

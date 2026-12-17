@@ -126,6 +126,8 @@ pub const LABELS: &[(&str, &str)] = &[
     ("wool", "Wool"),
     ("tulle", "Tulle"),
     ("organza", "Organza"),
+    ("latex", "Latex"),
+    ("leather", "Leather"),
 ];
 
 /// Page size of a tech pack (landscape).

@@ -18,12 +18,20 @@ use r3d_sim_gpu::GpuSolver;
 use serde_json::json;
 
 fn garment(template: &str) -> SimScene {
+    garment_in(template, None)
+}
+
+/// A starter garment of `fabric`.
+fn garment_in(template: &str, fabric: Option<&str>) -> SimScene {
     let mut s = Session::new(Project::new("Untitled"));
     for step in [
         json!({"type": "avatar.set", "preset": "Women M", "body": {"masculinity": 0,
             "height_cm": 168, "bust_cm": 90, "waist_cm": 73, "hips_cm": 98}}),
         json!({"type": "template.apply", "template": template}),
-    ] {
+    ]
+    .into_iter()
+    .chain(fabric.map(|f| json!({"type": "garment.set_fabric", "fabric": f})))
+    {
         s.run_step(&Step::from_value(step).unwrap()).unwrap();
     }
     let form = Form::of_project(s.project()).unwrap().unwrap();
@@ -131,6 +139,31 @@ fn starter_garments_drape_on_the_gpu_as_on_the_cpu() {
             (on_gpu.0 - on_cpu.0).abs() < within && (on_gpu.1 - on_cpu.1).abs() < within,
             "{template}: gpu {on_gpu:?} vs cpu {on_cpu:?}"
         );
+    }
+}
+
+/// Plasticity and strain stiffening run on the GPU as on the CPU: a
+/// latex and a leather garment of each kind end where the CPU's do.
+#[test]
+fn latex_and_leather_drape_on_the_gpu_as_on_the_cpu() {
+    let Some(gpu) = gpu::context() else {
+        return;
+    };
+    for fabric in ["latex", "leather"] {
+        for template in ["straight_skirt", "circle_skirt", "leggings", "t_shirt"] {
+            let scene = garment_in(template, Some(fabric));
+            let on_gpu = drape(
+                &mut GpuSolver::new(gpu, scene.clone()).unwrap(),
+                &scene,
+                180,
+            );
+            let on_cpu = drape(&mut CpuSolver::new(scene.clone()), &scene, 180);
+            eprintln!("{fabric} {template}: gpu {on_gpu:.3?}, cpu {on_cpu:.3?}");
+            assert!(
+                (on_gpu.0 - on_cpu.0).abs() < 0.02 && (on_gpu.1 - on_cpu.1).abs() < 0.02,
+                "{fabric} {template}: gpu {on_gpu:?} vs cpu {on_cpu:?}"
+            );
+        }
     }
 }
 

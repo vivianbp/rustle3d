@@ -197,6 +197,8 @@ fn sample() -> Project {
     tx.put_garment(
         garment,
         Garment {
+            // A hide (v40).
+            fabric: Fabric::Leather,
             source: Some(PatternSource {
                 file: "imports/skirt.val".into(),
                 pattern: "<pattern><version>1.2.1</version></pattern>".into(),

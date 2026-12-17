@@ -2713,6 +2713,30 @@ abstract class L {
   /// **'Sheer and crisp'**
   String get fabricOrganzaBlurb;
 
+  /// No description provided for @fabricLatex.
+  ///
+  /// In en, this message translates to:
+  /// **'Latex'**
+  String get fabricLatex;
+
+  /// No description provided for @fabricLatexBlurb.
+  ///
+  /// In en, this message translates to:
+  /// **'Thin, glossy, very stretchy'**
+  String get fabricLatexBlurb;
+
+  /// No description provided for @fabricLeather.
+  ///
+  /// In en, this message translates to:
+  /// **'Leather'**
+  String get fabricLeather;
+
+  /// No description provided for @fabricLeatherBlurb.
+  ///
+  /// In en, this message translates to:
+  /// **'Thick and stiff, keeps its folds'**
+  String get fabricLeatherBlurb;
+
   /// No description provided for @edgeLength.
   ///
   /// In en, this message translates to:

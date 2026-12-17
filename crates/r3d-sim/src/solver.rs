@@ -80,6 +80,48 @@ pub fn stiffening(time: f32, has_seams: bool) -> f32 {
     (1.0 - (time - SEWING_TIME) / RELAXING_TIME).clamp(0.0, 1.0)
 }
 
+/// Whether cloth may yield at `time`: not while it is sewn and its
+/// bending is stiffened ([`SEWING_STIFFENING`]), when the seams pull it
+/// hard and its rest shape would set in the pull; always without seams.
+pub fn yielding(time: f32, has_seams: bool) -> bool {
+    !has_seams || time >= SEWING_TIME + RELAXING_TIME
+}
+
+/// A stretch constraint's compliance (m/N or 1/(N·m)) at tensile
+/// `strain`, with the fabric's strain `hardening`: its stiffness is
+/// `k (1 + hardening ε²)` in tension, `k` in compression (docs/physics.md,
+/// "Stretch fabrics and leather").
+pub fn hardened(alpha: f32, hardening: f32, strain: f32) -> f32 {
+    let tension = strain.max(0.0);
+    alpha / (1.0 + hardening * tension * tension)
+}
+
+/// The factor a rest length takes in a substep of `h` at tensile
+/// `strain` over `yield_strain`, flowing at `rate` per second: the rest
+/// length drifts towards the current one in proportion to the excess
+/// (docs/physics.md, "Plasticity"). 1 below the yield, and with no rate.
+pub fn stretch_flow(strain: f32, yield_strain: f32, rate: f32, h: f32) -> f32 {
+    1.0 + rate * h * (strain - yield_strain).max(0.0)
+}
+
+/// The angle (rad) a hinge's rest angle moves by in a substep of `h`
+/// when its angle is `diff` from it, with `yield_bend` and `rate`.
+pub fn bend_flow(diff: f32, yield_bend: f32, rate: f32, h: f32) -> f32 {
+    rate * h * (diff.abs() - yield_bend).max(0.0) * diff.signum()
+}
+
+/// `angle` brought into (−π, π].
+pub fn wrapped(angle: f32) -> f32 {
+    use std::f32::consts::{PI, TAU};
+    if angle > PI {
+        angle - TAU
+    } else if angle < -PI {
+        angle + TAU
+    } else {
+        angle
+    }
+}
+
 /// A hinge's compliance at `stiffening` (from [`stiffening`]): its
 /// stiffness goes linearly from its sewing one to its own.
 pub fn hinge_compliance(hinge: &crate::model::Hinge, stiffening: f32) -> f32 {
@@ -411,6 +453,9 @@ mod tests {
             v: [0, 1, 2, 3],
             alpha: 1.0,
             alpha_sewing: 1.0 / SEWING_STIFFENING,
+            yield_bend: 0.0,
+            flow_rate: 0.0,
+            rest_angle: 0.0,
         };
         let at = |t: f32| hinge_compliance(&hinge, stiffening(t, true));
         assert!((at(0.0) - 1.0 / SEWING_STIFFENING).abs() < 1e-6);

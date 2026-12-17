@@ -22,7 +22,8 @@ struct Step {
     // xyz: where the grab pulls its particle.
     grab_target: vec4f,
     // x: how far the elastics have gathered (0–1), y: the stuffing's
-    // pressure (Pa), z: how stiff the cloth still is for sewing (0–1).
+    // pressure (Pa), z: how stiff the cloth still is for sewing (0–1), w:
+    // 1 when cloth may yield (r3d-sim `yielding`).
     sewing: vec4f,
     // The rigid motion taken off the velocities (r3d-sim `Drift`, zero
     // but at a weightless frame's first substep): velocity, spin, centre.
@@ -78,11 +79,14 @@ struct Membrane {
     coef: vec4f,
     // warp, weft, shear compliances (m/N); w: 1 along an elastic (buckles)
     alpha: vec4f,
+    // x: strain hardening, y: yield strain, z: flow rate (1/s)
+    plastic: vec4f,
 }
 
 struct Hinge {
     v: vec4u,
-    // x: compliance, y: compliance while sewn (r3d-sim `Hinge`).
+    // x: compliance, y: compliance while sewn, z: yield angle (rad),
+    // w: flow rate (1/s) (r3d-sim `Hinge`).
     alpha: vec4f,
 }
 
@@ -192,6 +196,10 @@ struct Probe {
 // inverse mass the cloth's constraints use (f32 bits), then compressed rows
 // (offsets from scene.counts.x) of each group's other particles.
 @group(1) @binding(35) var<storage, read> welds: array<u32>;
+// Plasticity's state: per membrane the factors its warp and weft rest
+// lengths have grown by (1: none); per hinge its rest angle (rad).
+@group(1) @binding(40) var<storage, read_write> membrane_rest: array<vec2f>;
+@group(1) @binding(41) var<storage, read_write> hinge_rest: array<f32>;
 
 fn joined_w(i: u32) -> f32 {
     return bitcast<f32>(welds[i]);
@@ -325,20 +333,35 @@ fn membrane(@builtin(global_invocation_id) id: vec3u) {
     if id.x >= range.count {
         return;
     }
-    let m = membranes[range.start + id.x];
+    let slot = range.start + id.x;
+    let m = membranes[slot];
     let w = vec3f(joined_w(m.v.x), joined_w(m.v.y), joined_w(m.v.z));
     var p0 = x[m.v.x].xyz;
     var p1 = x[m.v.y].xyz;
     var p2 = x[m.v.z].xyz;
     let cu = m.coef.xy;
     let cv = m.coef.zw;
+    let h = step.gravity_h.w;
     let inv_h2 = step.params.z;
-    // Stretch along the warp, then the weft.
+    var scale = membrane_rest[slot];
+    let flows = step.sewing.w > 0.5 && m.plastic.z > 0.0;
+    let plastic = m.plastic.z > 0.0;
+    // Stretch along the warp, then the weft, against the rest lengths.
+    // (Cloth that is neither plastic nor hardening takes the plain path:
+    // the same operations as before these existed.)
     for (var k = 0u; k < 2u; k++) {
-        let coef = select(cu, cv, k == 1u);
-        let alpha = select(m.alpha.x, m.alpha.y, k == 1u) * inv_h2;
+        var s = select(scale.x, scale.y, k == 1u);
+        var coef = select(cu, cv, k == 1u);
+        if plastic {
+            coef = coef / s;
+        }
+        var alpha = select(m.alpha.x, m.alpha.y, k == 1u) * inv_h2;
         let f = (p1 - p0) * coef.x + (p2 - p0) * coef.y;
         let len = length(f);
+        if m.plastic.x > 0.0 {
+            let tension = max(len - 1.0, 0.0);
+            alpha = alpha / (1.0 + m.plastic.x * tension * tension);
+        }
         // Along an elastic the cloth resists stretching only (it gathers).
         let buckled = m.alpha.w > 0.5 && len < 1.0;
         if len > 1e-9 && !buckled {
@@ -351,6 +374,20 @@ fn membrane(@builtin(global_invocation_id) id: vec3u) {
             p1 += g[1] * (dl * w.y);
             p2 += g[2] * (dl * w.z);
         }
+        if flows {
+            // Plastic flow, from the strain left after the projection
+            // (r3d-sim `stretch_flow`).
+            let left = length((p1 - p0) * coef.x + (p2 - p0) * coef.y) - 1.0;
+            s = s * (1.0 + m.plastic.z * h * max(left - m.plastic.y, 0.0));
+            if k == 0u {
+                scale.x = s;
+            } else {
+                scale.y = s;
+            }
+        }
+    }
+    if flows {
+        membrane_rest[slot] = scale;
     }
     // Shear.
     let fu = (p1 - p0) * cu.x + (p2 - p0) * cu.y;
@@ -370,12 +407,24 @@ fn membrane(@builtin(global_invocation_id) id: vec3u) {
 // ---------------------------------------------------------------------------
 // Bending: dihedral angle, gradients from Bridson et al. 2003
 
+fn wrap_angle(a: f32) -> f32 {
+    const PI = 3.14159265;
+    if a > PI {
+        return a - 2.0 * PI;
+    }
+    if a < -PI {
+        return a + 2.0 * PI;
+    }
+    return a;
+}
+
 @compute @workgroup_size(WG)
 fn hinge(@builtin(global_invocation_id) id: vec3u) {
     if id.x >= range.count {
         return;
     }
-    let hg = hinges[range.start + id.x];
+    let slot = range.start + id.x;
+    let hg = hinges[slot];
     let p0 = x[hg.v.x].xyz;
     let p1 = x[hg.v.y].xyz;
     let p2 = x[hg.v.z].xyz;
@@ -392,6 +441,19 @@ fn hinge(@builtin(global_invocation_id) id: vec3u) {
     let m1 = n1 / sqrt(l1);
     let m2 = n2 / sqrt(l2);
     let theta = atan2(dot(cross(m2, m1), e / le), dot(m1, m2));
+    var diff = theta;
+    if hg.alpha.w > 0.0 {
+        var rest = hinge_rest[slot];
+        diff = wrap_angle(theta - rest);
+        if step.sewing.w > 0.5 {
+            // Crease memory: the rest angle follows the cloth past the
+            // yield (r3d-sim `bend_flow`).
+            let excess = max(abs(diff) - hg.alpha.z, 0.0);
+            rest = rest + hg.alpha.w * step.gravity_h.w * excess * sign(diff);
+            hinge_rest[slot] = rest;
+            diff = wrap_angle(theta - rest);
+        }
+    }
     let q1 = n1 / l1;
     let q2 = n2 / l2;
     let u0 = q1 * le;
@@ -408,7 +470,7 @@ fn hinge(@builtin(global_invocation_id) id: vec3u) {
     if denom <= 1e-12 || !finite(theta) {
         return;
     }
-    let dl = -theta / denom;
+    let dl = -diff / denom;
     x[hg.v.x] = vec4f(p0 + u0 * (dl * w.x), 0.0);
     x[hg.v.y] = vec4f(p1 + u1 * (dl * w.y), 0.0);
     x[hg.v.z] = vec4f(p2 + u2 * (dl * w.z), 0.0);

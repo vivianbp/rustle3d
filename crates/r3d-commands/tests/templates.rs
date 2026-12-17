@@ -284,6 +284,54 @@ fn a_skirt_loose_at_the_waist_stays_on_the_hips() {
     assert!(high > hips + 0.08, "slid: top at {high}, hips at {hips}");
 }
 
+/// A latex or leather skirt hangs on the hips as a cotton one does, and
+/// does not creep or sag afterwards: leather yields only past 8 % strain
+/// and 0.3 rad of folding, and what hangs from the waist stays far below
+/// that. The top at 3 s and at 8 s, in the same place within 1 cm.
+#[test]
+fn latex_and_leather_skirts_stay_on_the_hips() {
+    for fabric in ["latex", "leather"] {
+        for template in ["straight_skirt", "a_line_skirt", "circle_skirt"] {
+            let mut s = draft(template);
+            run(
+                &mut s,
+                json!({"type": "garment.set_fabric", "fabric": fabric}),
+            );
+            let (low3, high3) = drape(&s, 180);
+            let (low8, high8) = drape(&s, 480);
+            eprintln!("{fabric} {template}: 3 s {low3:.3}..{high3:.3}, 8 s {low8:.3}..{high8:.3}");
+            assert!(high8 > 1.0, "{fabric} {template} slid: top at {high8}");
+            assert!(low8 > 0.3, "{fabric} {template} hem at {low8}");
+            assert!(
+                (high8 - high3).abs() < 0.01 && (low8 - low3).abs() < 0.01,
+                "{fabric} {template} crept: {low3}..{high3} then {low8}..{high8}"
+            );
+        }
+    }
+}
+
+/// The loose skirt of the test above in leather: yielding does not let
+/// it slide further.
+#[test]
+fn a_leather_skirt_loose_at_the_waist_stays_on_the_hips() {
+    let mut s = Session::new(Project::new("Untitled"));
+    common::women_m(&mut s);
+    run(
+        &mut s,
+        json!({"type": "template.apply", "template": "straight_skirt",
+            "sizes": {"waist_cm": 92}}),
+    );
+    run(
+        &mut s,
+        json!({"type": "garment.set_fabric", "fabric": "leather"}),
+    );
+    let got = run(&mut s, json!({"type": "avatar.get"}));
+    let hips = got["heights_cm"]["hips"].as_f64().unwrap() as f32 / 100.0;
+    let (_, high) = drape(&s, 480);
+    eprintln!("loose leather skirt: top at {high:.3}, hips at {hips:.3}");
+    assert!(high > hips + 0.08, "slid: top at {high}, hips at {hips}");
+}
+
 #[test]
 fn a_shirt_fits_a_mens_body() {
     // A men's sleeve started open at the elbow (outside the arm's reach)
