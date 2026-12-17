@@ -1650,17 +1650,31 @@ fn draft_in(
         Template::ToteBag | Template::Trousers | Template::Jeans => Fabric::Denim,
         _ => Fabric::Cotton,
     };
-    let title = template.title().to_owned();
+    give_garment(d.tx, template.title(), fabric, fresh, &mut d.created)?;
+    Ok((d.created, d.origins))
+}
+
+/// Give the pieces just made (`created`) a garment named `title` in
+/// `fabric`: in a project without pieces (`fresh`) the project's own
+/// garment, else a garment of its own, worn over the others.
+pub(crate) fn give_garment(
+    tx: &mut Transaction<'_>,
+    title: &str,
+    fabric: Fabric,
+    fresh: bool,
+    created: &mut Vec<AnyId>,
+) -> Result<(), CommandError> {
+    let title = title.to_owned();
     if fresh {
         // The project's garment becomes this one.
-        let garment = d.tx.project().default_garment();
-        GarmentSetFabric { garment, fabric }.apply(d.tx)?;
+        let garment = tx.project().default_garment();
+        GarmentSetFabric { garment, fabric }.apply(tx)?;
         if let Some(garment) = garment {
             GarmentRename {
                 garment,
                 name: title,
             }
-            .apply(d.tx)?;
+            .apply(tx)?;
         }
     } else {
         // A garment of its own, worn over the others.
@@ -1669,10 +1683,9 @@ fn draft_in(
             fabric,
             color: None,
         }
-        .apply(d.tx)?;
+        .apply(tx)?;
         if let Some(AnyId::Garment(garment)) = out.created.first().copied() {
-            let pieces: Vec<PanelId> = d
-                .created
+            let pieces: Vec<PanelId> = created
                 .iter()
                 .filter_map(|a| match a {
                     AnyId::Panel(p) => Some(*p),
@@ -1680,12 +1693,12 @@ fn draft_in(
                 })
                 .collect();
             for panel in pieces {
-                PanelSetGarment { panel, garment }.apply(d.tx)?;
+                PanelSetGarment { panel, garment }.apply(tx)?;
             }
-            d.created.insert(0, AnyId::Garment(garment));
+            created.insert(0, AnyId::Garment(garment));
         }
     }
-    Ok((d.created, d.origins))
+    Ok(())
 }
 
 /// A skirt: a front and two back halves (the right one a mirror copy),

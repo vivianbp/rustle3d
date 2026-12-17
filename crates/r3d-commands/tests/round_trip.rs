@@ -425,6 +425,13 @@ fn every_command_round_trips() {
     h.round_trip(json!({"type": "object.set", "stuffing": 0.8}));
     h.round_trip(json!({"type": "object.clear"}));
 
+    // A pattern cut from the body (legs only: the quickest).
+    if h.session.project().avatar().is_none() {
+        h.round_trip(json!({"type": "avatar.set", "body": body, "preset": "Women M"}));
+    }
+    h.round_trip(json!({"type": "pattern.from_body", "regions": ["legs"],
+        "reduction_circumference_pct": 12}));
+
     // Last: the pieces leave the places the steps above point at.
     h.round_trip(json!({"type": "pattern.arrange", "shape": "a4_landscape"}));
 

@@ -1935,4 +1935,9 @@ positions alone, so the CPU and GPU results read alike:
 46. C. Giles, E. Diaz, C. Yuksel. *Augmented Vertex Block Descent.* ACM TOG 44 (SIGGRAPH 2025).
 47. E. Grinspun, A. N. Hirani, M. Desbrun, P. Schröder. *Discrete Shells.* SCA 2003.
 
+48. Lévy, Petitjean, Ray, Maillot, *Least squares conformal maps for automatic texture atlas generation*, SIGGRAPH 2002: the method the skintight cut is compared with (not used).
+49. Liu, Zhang, Xu, Gotsman, Gortler, *A local/global approach to mesh parameterization* (ARAP), SGP 2008: likewise compared with, not used.
+50. Hormann, Lévy, Sheffer, *Mesh parameterization: theory and practice*, SIGGRAPH course 2007: the singular values of the triangle's Jacobian as the distortion measure of `r3d_geom::skintight`.
+51. Douglas, Peucker, *Algorithms for the reduction of the number of points required to represent a digitized line*, 1973: simplification of the flattened outline.
+
 Reading order for contributors: [1] → [2] → [3] → [4] → [5] → [7] → [8] → [6].

@@ -3,7 +3,7 @@ Traduction française de user-guide.md (la source fait foi), publiée sur
 app.rustle3d.com. Elle suit le guide anglais dans le même commit ; après
 l'avoir mise à jour : ./scripts/guide-hash.sh --write (check.sh échoue tant
 que source-sha256 n'est pas le hash du guide anglais).
-source-sha256: 87e1d08a6a7c86cb
+source-sha256: 2088388b18bc2d84
 -->
 
 # Guide d’utilisation de Rustle3D
@@ -620,6 +620,34 @@ est tracée avec ses propres mesures : les coins que les formules déplacent
 sont gradés par elles (et ne peuvent pas être gradés à la main) ; le reste
 garde ses règles de gradation. Videz la formule pour garder la valeur telle
 quelle.
+
+### Un patron coupé sur votre corps
+Pour des leggings, une combinaison moulante ou des manches en latex,
+les pièces peuvent être coupées sur le corps de l’avatar lui-même au
+lieu d’être dessinées à partir de mesures. Demandez à un assistant (ou
+à un script) `pattern.from_body` : il aplatit la surface du corps en
+pièces qui épousent exactement ce corps, les coud, les place autour de
+lui et leur donne un jersey, prêtes pour **Simuler**.
+
+- **Ce qu’il coupe** : `legs` (de la cheville à la taille), `torso`
+  (jusqu’aux aisselles ; avec les jambes, ce sont les mêmes pièces qui
+  montent) et `arms` (une manche chacune, du poignet à l’aisselle).
+  Les trois par défaut. Les jambes et le buste font un devant et un dos
+  pour chaque côté, cousus aux côtés, aux entrejambes et au milieu devant
+  et dos ; une manche se ferme sous le bras. Les manches ne sont pas
+  cousues au buste (il n’y a pas encore d’emmanchure), et il n’y a ni
+  col, ni pieds, ni mains.
+- **Plus serré que le corps** : `reduction_circumference_pct` et
+  `reduction_length_pct` (0 à 30, 10 chacun sauf avis contraire)
+  rendent les pièces plus petites que le corps, autour et dans la
+  longueur, pour qu’un tissu extensible serre. Pour un jersey, 10 est un
+  bon début ; un latex ou un tissu très extensible en demande plus.
+- **Combien ça déforme** : un corps n’est pas plat, donc chaque pièce est
+  un peu étirée ou comprimée. `pattern.from_body_preview` indique, sans
+  rien ajouter, la taille de chaque pièce, son écart aux longueurs et aux
+  aires réelles du corps, et les deux longueurs de chaque couture.
+- Le patron est toujours coupé sur le corps debout, jambes droites :
+  pliez le genou ensuite et le tissu suit, comme des leggings.
 
 ### Couper une pièce
 Avec **Couper** (K), tracez une ligne à travers une pièce, en partant et en

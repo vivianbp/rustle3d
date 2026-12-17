@@ -7194,6 +7194,123 @@ Lay every piece out on the board without overlap, in rows (tallest first), as ti
 
 </details>
 
+### `pattern.from_body`
+
+Cut a skintight pattern from the avatar's body itself, as it stands at rest (a posed body is cut as straight as it was made, the pattern is draped in the pose): `regions` (legs, torso, arms; all three by default) are flattened into pieces whose widths and lengths are the body's own, with a negative ease (`reduction_circumference_pct` and `reduction_length_pct`, 0 to 30, default 10 each, for a stretch fabric). Legs and torso make a front and a back piece for each side, sewn at the sides, the inseams and the centre front and back; each arm a sleeve closed at the underarm (not sewn to the trunk: the armhole is not cut yet). The pieces are placed around the body, sewn and given a fabric (jersey by default), as one garment, ready to simulate. `pattern.from_body_preview` reports their distortion. Returns the garment if one was added, then the panels and seams.
+
+<details><summary>Parameters (JSON schema)</summary>
+
+```json
+{
+  "$defs": {
+    "BodyRegion": {
+      "description": "A part of the body to cut a pattern for.",
+      "oneOf": [
+        {
+          "const": "legs",
+          "description": "Each leg from the ankle, in a front and a back piece joined at the\ninseam and the side seam; up to the waist (or to `top_cm`).",
+          "type": "string"
+        },
+        {
+          "const": "torso",
+          "description": "The trunk up to the armpits, in the same pieces as the legs when\nboth are asked for (a bodysuit), else from the crotch.",
+          "type": "string"
+        },
+        {
+          "const": "arms",
+          "description": "Each arm from the wrist to the armpit: a sleeve closed by an\nunderarm seam. Not sewn to the trunk.",
+          "type": "string"
+        }
+      ]
+    },
+    "Fabric": {
+      "description": "The built-in fabrics (physical and visual presets).",
+      "oneOf": [
+        {
+          "enum": [
+            "cotton",
+            "denim",
+            "jersey",
+            "silk",
+            "wool"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "tulle",
+          "description": "A light, stiff net seen through.",
+          "type": "string"
+        },
+        {
+          "const": "organza",
+          "description": "A thin, crisp, sheer plain weave.",
+          "type": "string"
+        }
+      ]
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Cut a pattern from the body: leggings, a bodysuit, sleeves.",
+  "properties": {
+    "fabric": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Fabric"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Fabric. Default: jersey."
+    },
+    "reduction_circumference_pct": {
+      "description": "How much smaller than the body the pieces are around it, in\npercent (0 to 30), so that a stretch fabric fits tight. Default 10.",
+      "format": "double",
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "reduction_length_pct": {
+      "description": "The same along the body (0 to 30). Default 10.",
+      "format": "double",
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "regions": {
+      "description": "The parts of the body, `legs`, `torso`, `arms`. Default: all three\n(a catsuit).",
+      "items": {
+        "$ref": "#/$defs/BodyRegion"
+      },
+      "type": "array"
+    },
+    "seam_allowance_mm": {
+      "description": "Seam allowance of every piece (mm). Default: the usual one.",
+      "format": "double",
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "top_cm": {
+      "description": "Height of the top of the legs and trunk pieces (cm). Default: the\nwaist with `legs` alone, the armpits with `torso`.",
+      "format": "double",
+      "type": [
+        "number",
+        "null"
+      ]
+    }
+  },
+  "title": "PatternFromBody",
+  "type": "object"
+}
+```
+
+</details>
+
 ### `avatar.use_measurements`
 
 Take the avatar's measurements from a Seamly2D or Valentina measurement file (its text): height, bust, waist and hips (height, bust_circ, waist_circ, hip_circ) become the body, the file's gender its masculinity; its other measurements become variables for formulas (in mm; a custom @name without the @). A multisize file also sets the size range: its sizes along the chest (or its first) dimension, its base size as the base. `import.measurements` reads the file.
@@ -8855,6 +8972,123 @@ The starter garments template.apply can draft, each with the sizes it reads (cm)
   "additionalProperties": false,
   "description": "The starter garments and their default sizes.",
   "title": "TemplateList",
+  "type": "object"
+}
+```
+
+</details>
+
+### `pattern.from_body_preview`
+
+What pattern.from_body would cut, without adding it: each piece's size and distortion (the flat piece against the body's surface, the reduction taken out: area ratio and stretch factor, minimum, maximum and 95th percentile, flipped triangles), and each seam's two lengths in mm.
+
+<details><summary>Parameters (JSON schema)</summary>
+
+```json
+{
+  "$defs": {
+    "BodyRegion": {
+      "description": "A part of the body to cut a pattern for.",
+      "oneOf": [
+        {
+          "const": "legs",
+          "description": "Each leg from the ankle, in a front and a back piece joined at the\ninseam and the side seam; up to the waist (or to `top_cm`).",
+          "type": "string"
+        },
+        {
+          "const": "torso",
+          "description": "The trunk up to the armpits, in the same pieces as the legs when\nboth are asked for (a bodysuit), else from the crotch.",
+          "type": "string"
+        },
+        {
+          "const": "arms",
+          "description": "Each arm from the wrist to the armpit: a sleeve closed by an\nunderarm seam. Not sewn to the trunk.",
+          "type": "string"
+        }
+      ]
+    },
+    "Fabric": {
+      "description": "The built-in fabrics (physical and visual presets).",
+      "oneOf": [
+        {
+          "enum": [
+            "cotton",
+            "denim",
+            "jersey",
+            "silk",
+            "wool"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "tulle",
+          "description": "A light, stiff net seen through.",
+          "type": "string"
+        },
+        {
+          "const": "organza",
+          "description": "A thin, crisp, sheer plain weave.",
+          "type": "string"
+        }
+      ]
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Measure a pattern cut from the body, without adding it.",
+  "properties": {
+    "fabric": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Fabric"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Fabric. Default: jersey."
+    },
+    "reduction_circumference_pct": {
+      "description": "How much smaller than the body the pieces are around it, in\npercent (0 to 30), so that a stretch fabric fits tight. Default 10.",
+      "format": "double",
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "reduction_length_pct": {
+      "description": "The same along the body (0 to 30). Default 10.",
+      "format": "double",
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "regions": {
+      "description": "The parts of the body, `legs`, `torso`, `arms`. Default: all three\n(a catsuit).",
+      "items": {
+        "$ref": "#/$defs/BodyRegion"
+      },
+      "type": "array"
+    },
+    "seam_allowance_mm": {
+      "description": "Seam allowance of every piece (mm). Default: the usual one.",
+      "format": "double",
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "top_cm": {
+      "description": "Height of the top of the legs and trunk pieces (cm). Default: the\nwaist with `legs` alone, the armpits with `torso`.",
+      "format": "double",
+      "type": [
+        "number",
+        "null"
+      ]
+    }
+  },
+  "title": "PatternFromBodyPreview",
   "type": "object"
 }
 ```

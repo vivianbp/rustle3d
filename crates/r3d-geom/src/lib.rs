@@ -10,7 +10,7 @@
 //! [`winding`] check a 3D surface (an imported body) and tell its inside
 //! from its outside; [`decimate`] simplifies a draped mesh into lighter
 //! levels of detail and [`bake`] writes its shading into textures (game
-//! exports, M15).
+//! exports, M15); [`skintight`] cuts a body's surface into skintight pieces (spec 63).
 //!
 //! Units: millimetres, `f64`. See `docs/architecture.md`.
 
@@ -23,6 +23,7 @@ pub mod mesh;
 pub mod nest;
 pub mod polygon;
 pub mod rigid;
+pub mod skintight;
 pub mod solve;
 pub mod transform;
 pub mod trimesh;

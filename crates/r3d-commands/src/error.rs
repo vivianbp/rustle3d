@@ -252,6 +252,9 @@ pub enum CommandError {
     /// file error's message.
     #[error("{}", .0.text)]
     File(Message),
+    /// The body could not be cut into a pattern.
+    #[error("cannot cut a pattern from the body: {why}")]
+    Skintight { why: String },
     #[error("internal error: {detail}")]
     Internal { detail: String },
 }
@@ -355,6 +358,9 @@ impl Localizable for CommandError {
             Self::File(m) => m.clone(),
             Self::NoSource { garment } => {
                 Message::new("pattern.no_source", text).arg("garment", garment)
+            }
+            Self::Skintight { why } => {
+                Message::new("pattern.from_body_failed", text).arg("why", why)
             }
             Self::Internal { detail } => Message::new("internal", text).arg("detail", detail),
         }
