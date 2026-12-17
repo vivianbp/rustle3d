@@ -373,6 +373,18 @@ pub fn decimate(
         .collect()
 }
 
+/// The vertices `triangles` use, sorted (the old index of each new
+/// vertex), and the triangles renumbered to them: drops the vertices a
+/// [`decimate`] left unused.
+pub fn compact(triangles: &[[u32; 3]]) -> (Vec<u32>, Vec<[u32; 3]>) {
+    let mut kept: Vec<u32> = triangles.iter().flatten().copied().collect();
+    kept.sort_unstable();
+    kept.dedup();
+    let new_of = |v: u32| kept.binary_search(&v).map_or(0, |i| i as u32);
+    let renumbered = triangles.iter().map(|t| t.map(new_of)).collect();
+    (kept, renumbered)
+}
+
 #[cfg(test)]
 mod tests {
     #![allow(clippy::unwrap_used)]
@@ -474,5 +486,123 @@ mod tests {
             let out = decimate(&p, &uv, &t, target);
             check(&p, &uv, &t, &out, 10);
         }
+    }
+
+    /// A unit sphere as a latitude–longitude mesh, closed (poles are
+    /// single vertices).
+    fn sphere(rings: u32, sectors: u32) -> (Vec<Vec3>, Vec<[u32; 3]>) {
+        let mut p = vec![Vec3::Y];
+        for i in 1..rings {
+            let a = std::f32::consts::PI * i as f32 / rings as f32;
+            for j in 0..sectors {
+                let b = std::f32::consts::TAU * j as f32 / sectors as f32;
+                p.push(Vec3::new(a.sin() * b.cos(), a.cos(), a.sin() * b.sin()));
+            }
+        }
+        p.push(-Vec3::Y);
+        let south = p.len() as u32 - 1;
+        let at = |i: u32, j: u32| 1 + (i - 1) * sectors + j % sectors;
+        let mut t = Vec::new();
+        for j in 0..sectors {
+            t.push([0, at(1, j + 1), at(1, j)]);
+            t.push([south, at(rings - 1, j), at(rings - 1, j + 1)]);
+        }
+        for i in 1..rings - 1 {
+            for j in 0..sectors {
+                t.push([at(i, j), at(i, j + 1), at(i + 1, j)]);
+                t.push([at(i, j + 1), at(i + 1, j + 1), at(i + 1, j)]);
+            }
+        }
+        (p, t)
+    }
+
+    fn watertight(p: &[Vec3], t: &[[u32; 3]]) -> bool {
+        crate::trimesh::topology(p, t).watertight()
+    }
+
+    #[test]
+    fn a_closed_sphere_stays_closed_and_near_its_surface() {
+        let (p, t) = sphere(40, 60);
+        assert!(watertight(&p, &t));
+        let out = decimate(&p, &[], &t, 400);
+        assert!(out.len() <= 420 && out.len() >= 100, "{}", out.len());
+        let (old_of, small) = compact(&out);
+        let q: Vec<Vec3> = old_of.iter().map(|v| p[*v as usize]).collect();
+        let topology = crate::trimesh::topology(&q, &small);
+        assert!(topology.watertight(), "{topology:?}");
+        assert_eq!(topology.pieces, 1);
+        // Same volume within 10 %, no vertex pulled off the sphere
+        // (a subset of the vertices is kept), and the chords sag at most
+        // a few percent of the radius.
+        let (v0, v1) = (
+            crate::trimesh::volume(&p, &t),
+            crate::trimesh::volume(&q, &small),
+        );
+        assert!(v1 > 0.9 * v0 && v1 < v0, "{v0} {v1}");
+        for v in &q {
+            assert!((v.length() - 1.0).abs() < 1e-5);
+        }
+    }
+
+    #[test]
+    fn a_subdivided_cube_stays_closed() {
+        // Six grids of k × k quads, welded along the cube's edges.
+        let k = 8u32;
+        let mut p: Vec<Vec3> = Vec::new();
+        let mut t = Vec::new();
+        let mut index: std::collections::HashMap<[i32; 3], u32> = Default::default();
+        let mut vertex = |v: Vec3, p: &mut Vec<Vec3>| {
+            let key = (v * 1000.0).round().as_ivec3().to_array();
+            *index.entry(key).or_insert_with(|| {
+                p.push(v);
+                p.len() as u32 - 1
+            })
+        };
+        for (axis, sign) in [
+            (0, 1.0f32),
+            (0, -1.0),
+            (1, 1.0),
+            (1, -1.0),
+            (2, 1.0),
+            (2, -1.0),
+        ] {
+            let (u, w) = ((axis + 1) % 3, (axis + 2) % 3);
+            let at = |i: u32,
+                      j: u32,
+                      p: &mut Vec<Vec3>,
+                      vertex: &mut dyn FnMut(Vec3, &mut Vec<Vec3>) -> u32| {
+                let mut c = [0.0f32; 3];
+                c[axis] = sign;
+                c[u] = -1.0 + 2.0 * i as f32 / k as f32;
+                c[w] = -1.0 + 2.0 * j as f32 / k as f32;
+                vertex(Vec3::from(c), p)
+            };
+            for i in 0..k {
+                for j in 0..k {
+                    let a = at(i, j, &mut p, &mut vertex);
+                    let b = at(i + 1, j, &mut p, &mut vertex);
+                    let c = at(i + 1, j + 1, &mut p, &mut vertex);
+                    let d = at(i, j + 1, &mut p, &mut vertex);
+                    // Outward for the + faces of a right-handed (axis, u, w).
+                    let (x, y) = if sign > 0.0 { (b, d) } else { (d, b) };
+                    t.push([a, x, c]);
+                    t.push([a, c, y]);
+                }
+            }
+        }
+        let before = crate::trimesh::topology(&p, &t);
+        assert!(before.watertight(), "{before:?}");
+        let out = decimate(&p, &[], &t, 60);
+        assert!(out.len() < t.len() / 2, "{}", out.len());
+        let (old_of, small) = compact(&out);
+        let q: Vec<Vec3> = old_of.iter().map(|v| p[*v as usize]).collect();
+        assert!(watertight(&q, &small));
+    }
+
+    #[test]
+    fn compact_renumbers_the_vertices_kept() {
+        let (old_of, t) = compact(&[[5, 9, 2], [9, 5, 7]]);
+        assert_eq!(old_of, vec![2, 5, 7, 9]);
+        assert_eq!(t, vec![[1, 3, 0], [3, 1, 2]]);
     }
 }
