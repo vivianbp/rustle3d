@@ -7,6 +7,7 @@
 import 'dart:io';
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
@@ -85,6 +86,7 @@ class RustView extends StatefulWidget {
     this.bodyPoints = false,
     this.onBodyPoint,
     this.fitRequests,
+    this.gizmo,
   });
 
   final Engine engine;
@@ -131,6 +133,11 @@ class RustView extends StatefulWidget {
   /// A board fits its pattern again each time this notifies.
   final Listenable? fitRequests;
 
+  /// The move / turn gizmo is drawn on the selected piece of the 3D view
+  /// while the drape is not running: its value says whether it turns
+  /// (rings) or moves (arrows). Null: no gizmo.
+  final ValueListenable<bool>? gizmo;
+
   @override
   State<RustView> createState() => _RustViewState();
 }
@@ -173,6 +180,9 @@ class _RustViewState extends State<RustView>
   /// orbiting.
   bool _holding = false;
 
+  /// The pointer holds a handle of the gizmo: moves drag it.
+  bool _gizmoHeld = false;
+
   /// The right or middle button slides the 3D view.
   bool _panning = false;
 
@@ -208,6 +218,17 @@ class _RustViewState extends State<RustView>
       ];
     } on ApiError {
       return const [];
+    }
+  }
+
+  /// The gizmo as drawn now (device pixels), if there is one.
+  GizmoView? _gizmo() {
+    final view = _viewId;
+    if (view == null) return null;
+    try {
+      return widget.engine.gizmo(view: view);
+    } on ApiError {
+      return null;
     }
   }
 
@@ -392,7 +413,9 @@ class _RustViewState extends State<RustView>
   void _renderFrame() {
     final view = _viewId;
     if (view == null) return;
-    if (widget.overlay != null || widget.bodyPoints) _frames.value++;
+    if (widget.overlay != null || widget.bodyPoints || widget.gizmo != null) {
+      _frames.value++;
+    }
     if (!_shared) {
       if (!_reading) _readBack(view);
       return;
@@ -505,6 +528,23 @@ class _RustViewState extends State<RustView>
               });
               return;
             }
+            if (widget.gizmo case final turn? when widget.holding) {
+              final view = _viewId;
+              if (view != null &&
+                  widget.kind == ViewKind.garment &&
+                  !widget.drawing &&
+                  widget.onMeasure == null &&
+                  widget.engine.gizmoPress(
+                    view: view,
+                    x: e.localPosition.dx * _ratio,
+                    y: e.localPosition.dy * _ratio,
+                    rotate: turn.value,
+                  )) {
+                _gizmoHeld = true;
+                _dragged = true; // not a selection click
+                return;
+              }
+            }
             final press = widget.pattern?.onPress;
             if (press != null) {
               final mm = _toPattern(e.localPosition);
@@ -572,6 +612,23 @@ class _RustViewState extends State<RustView>
               );
               return;
             }
+            if (_gizmoHeld) {
+              try {
+                widget.engine.pull(
+                  view: view,
+                  x: e.localPosition.dx * _ratio,
+                  y: e.localPosition.dy * _ratio,
+                );
+              } on ApiError catch (error) {
+                ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+                  SnackBar(
+                    content: Text(context.error(error)),
+                    behavior: SnackBarBehavior.floating,
+                  ),
+                );
+              }
+              return;
+            }
             if (_patternHeld) {
               if (_toPattern(e.localPosition) case final mm?) {
                 widget.pattern?.onDrag?.call(mm);
@@ -612,6 +669,13 @@ class _RustViewState extends State<RustView>
           onPointerUp: (e) {
             if (_panning) {
               _panning = false;
+              return;
+            }
+            if (_gizmoHeld) {
+              // One undo step for the whole drag; the shell refreshes.
+              _gizmoHeld = false;
+              widget.engine.release();
+              widget.onSelection?.call(widget.engine.selection());
               return;
             }
             if (_pointHeld case final name?) {
@@ -784,6 +848,14 @@ class _RustViewState extends State<RustView>
                     ),
                   ),
                 ),
+              if (widget.gizmo case final turn?)
+                Positioned.fill(
+                  child: IgnorePointer(
+                    child: CustomPaint(
+                      painter: _GizmoPainter(_gizmo, turn, _ratio, _frames),
+                    ),
+                  ),
+                ),
               if (_change case final change?)
                 Positioned(
                   left: _labelAt.dx + 14,
@@ -906,6 +978,82 @@ class _PointsPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_PointsPainter old) => true;
+}
+
+/// The colour of the gizmo's x, y and z handles.
+const _gizmoColours = [Color(0xFFE59A2F), Color(0xFF22A99B), Color(0xFF7C66E0)];
+
+/// The move / turn gizmo over the 3D view: three arrows, or with turn on
+/// three rings, along the world's x, y and z.
+class _GizmoPainter extends CustomPainter {
+  _GizmoPainter(this.gizmo, this.turn, this.ratio, Listenable frames)
+    : super(repaint: Listenable.merge([frames, turn]));
+
+  final GizmoView? Function() gizmo;
+  final ValueListenable<bool> turn;
+
+  /// View pixels per logical pixel.
+  final double ratio;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final g = gizmo();
+    if (g == null) return;
+    Offset at(double x, double y) => Offset(x, y) / ratio;
+    final centre = at(g.centreX, g.centreY);
+    final halo = Paint()
+      ..color = const Color(0xCCFFFFFF)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 6
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+    for (var i = 0; i < 3; i++) {
+      final line = Paint()
+        ..color = _gizmoColours[i]
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 3
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round;
+      if (turn.value) {
+        final points = g.rings[i];
+        final path = Path();
+        for (var k = 0; k + 1 < points.length; k += 2) {
+          final p = at(points[k], points[k + 1]);
+          k == 0 ? path.moveTo(p.dx, p.dy) : path.lineTo(p.dx, p.dy);
+        }
+        canvas.drawPath(path, halo);
+        canvas.drawPath(path, line);
+      } else {
+        final tip = at(g.tips[2 * i], g.tips[2 * i + 1]);
+        canvas.drawLine(centre, tip, halo);
+        canvas.drawLine(centre, tip, line);
+        // The head: a triangle at the tip.
+        final dir = tip - centre;
+        if (dir.distance > 1) {
+          final u = dir / dir.distance;
+          final n = Offset(-u.dy, u.dx);
+          final head = Path()
+            ..moveTo(tip.dx + u.dx * 8, tip.dy + u.dy * 8)
+            ..lineTo(tip.dx - u.dx * 6 + n.dx * 6, tip.dy - u.dy * 6 + n.dy * 6)
+            ..lineTo(tip.dx - u.dx * 6 - n.dx * 6, tip.dy - u.dy * 6 - n.dy * 6)
+            ..close();
+          canvas.drawPath(head, Paint()..color = _gizmoColours[i]);
+        }
+      }
+    }
+    canvas.drawCircle(centre, 4, Paint()..color = const Color(0xFFFFFFFF));
+    canvas.drawCircle(
+      centre,
+      4,
+      Paint()
+        ..color = const Color(0xFF3A3A44)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.5,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_GizmoPainter old) => true;
 }
 
 class _OverlayPainter extends CustomPainter {

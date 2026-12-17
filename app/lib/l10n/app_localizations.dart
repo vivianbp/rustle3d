@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:material_ui/material_ui.dart' show GlobalMaterialLocalizations;
 import 'package:intl/intl.dart' as intl;
 
 import 'app_localizations_en.dart';
@@ -80,8 +80,7 @@ abstract class L {
   /// delegates.
   ///
   /// Returns a list of localizations delegates containing this delegate along with
-  /// GlobalMaterialLocalizations.delegate, GlobalCupertinoLocalizations.delegate,
-  /// and GlobalWidgetsLocalizations.delegate.
+  /// GlobalMaterialLocalizations.delegates.
   ///
   /// Additional delegates can be added by appending to this list in
   /// MaterialApp. This list does not have to be used at all if a custom list
@@ -89,9 +88,7 @@ abstract class L {
   static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
       <LocalizationsDelegate<dynamic>>[
         delegate,
-        GlobalMaterialLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
+        ...GlobalMaterialLocalizations.delegates,
       ];
 
   /// A list of this localizations delegate's supported locales.
@@ -2532,6 +2529,54 @@ abstract class L {
   /// In en, this message translates to:
   /// **'Top height'**
   String get topHeight;
+
+  /// No description provided for @freeMoveHeader.
+  ///
+  /// In en, this message translates to:
+  /// **'Moved freely'**
+  String get freeMoveHeader;
+
+  /// No description provided for @freeShiftX.
+  ///
+  /// In en, this message translates to:
+  /// **'Across (x)'**
+  String get freeShiftX;
+
+  /// No description provided for @freeShiftY.
+  ///
+  /// In en, this message translates to:
+  /// **'Up (y)'**
+  String get freeShiftY;
+
+  /// No description provided for @freeShiftZ.
+  ///
+  /// In en, this message translates to:
+  /// **'Forward (z)'**
+  String get freeShiftZ;
+
+  /// No description provided for @freeTurn.
+  ///
+  /// In en, this message translates to:
+  /// **'Turned {degrees}°'**
+  String freeTurn(String degrees);
+
+  /// No description provided for @freeReset.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to where it was placed'**
+  String get freeReset;
+
+  /// No description provided for @gizmoMoveOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Arrows: drag one to move the piece along that axis'**
+  String get gizmoMoveOn;
+
+  /// No description provided for @gizmoTurnOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Rings: drag one to turn the piece about that axis'**
+  String get gizmoTurnOn;
 
   /// No description provided for @fabric.
   ///

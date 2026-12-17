@@ -1400,6 +1400,34 @@ class LFr extends L {
   String get topHeight => 'Hauteur du haut';
 
   @override
+  String get freeMoveHeader => 'Déplacée librement';
+
+  @override
+  String get freeShiftX => 'Latéral (x)';
+
+  @override
+  String get freeShiftY => 'Hauteur (y)';
+
+  @override
+  String get freeShiftZ => 'Avant (z)';
+
+  @override
+  String freeTurn(String degrees) {
+    return 'Tournée de $degrees°';
+  }
+
+  @override
+  String get freeReset => 'Retour à l\'endroit où elle était placée';
+
+  @override
+  String get gizmoMoveOn =>
+      'Flèches : glissez-en une pour déplacer la pièce le long de cet axe';
+
+  @override
+  String get gizmoTurnOn =>
+      'Anneaux : glissez-en un pour tourner la pièce autour de cet axe';
+
+  @override
   String get fabric => 'Tissu';
 
   @override

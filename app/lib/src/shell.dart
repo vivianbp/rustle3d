@@ -3,7 +3,7 @@
 
 import 'dart:async';
 import 'dart:convert';
-import 'dart:math' show atan2, cos, max, min, pi, sin, tan;
+import 'dart:math' show acos, atan2, cos, max, min, pi, sin, sqrt, tan;
 import 'dart:typed_data';
 
 import 'package:file_selector/file_selector.dart';
@@ -83,6 +83,10 @@ class _ShellState extends State<Shell> {
 
   /// The imported body's arrangement points are drawn in the 3D view.
   bool _showPoints = false;
+
+  /// The 3D view's gizmo turns the selected piece (rings) instead of
+  /// moving it (arrows); the W key switches.
+  final _gizmoTurn = ValueNotifier<bool>(false);
   List<String> _selection = const [];
   Map<String, dynamic>? _panel;
   List<dynamic> _pins = const [];
@@ -241,6 +245,7 @@ class _ShellState extends State<Shell> {
     FocusManager.instance.removeListener(_keepKeys);
     _keys.dispose();
     _fitBoard.dispose();
+    _gizmoTurn.dispose();
     _agentPoll?.cancel();
     _statusPoll?.cancel();
     _fitPoll?.cancel();
@@ -577,6 +582,13 @@ class _ShellState extends State<Shell> {
       _refreshQueued = false;
       if (mounted) _refresh();
     });
+  }
+
+  /// W: the gizmo of the 3D view moves or turns the selected piece.
+  void _toggleGizmo() {
+    _gizmoTurn.value = !_gizmoTurn.value;
+    final l = context.l;
+    _toast(_gizmoTurn.value ? l.gizmoTurnOn : l.gizmoMoveOn);
   }
 
   void _toast(String text) {
@@ -3015,6 +3027,7 @@ class _ShellState extends State<Shell> {
             _setRunning(!(_sim?.running ?? false)),
         const SingleActivator(LogicalKeyboardKey.keyM): () =>
             _toggleMaximized(_hovered),
+        const SingleActivator(LogicalKeyboardKey.keyW): _toggleGizmo,
       },
       child: Focus(
         focusNode: _keys,
@@ -3427,6 +3440,9 @@ class _ShellState extends State<Shell> {
                                                 : null,
                                             bodyPoints: _showPoints,
                                             onBodyPoint: _refresh,
+                                            gizmo: _scene == null
+                                                ? _gizmoTurn
+                                                : null,
                                           ),
                                         ),
                                         if (_tool == 'tape')
@@ -5204,6 +5220,8 @@ class _PanelInspector extends StatelessWidget {
         _PlacementCard(
           placement: panel['placement'] as Map<String, dynamic>?,
           place: (place) => run({'type': 'panel.place', 'panel': id, ...place}),
+          transform: (pose) =>
+              run({'type': 'panel.transform', 'panel': id, ...pose}),
         ),
       ],
     );
@@ -5232,12 +5250,19 @@ class _FrameDrag {
 /// Where the piece sits for the simulation: around the body, an arm, or
 /// flat; at which angle and height.
 class _PlacementCard extends StatelessWidget {
-  const _PlacementCard({required this.placement, required this.place});
+  const _PlacementCard({
+    required this.placement,
+    required this.place,
+    required this.transform,
+  });
 
   final Map<String, dynamic>? placement;
 
   /// Run `panel.place` with these fields.
   final ValueChanged<Map<String, Object?>> place;
+
+  /// Run `panel.transform` with these fields (the free move and turn).
+  final ValueChanged<Map<String, Object?>> transform;
 
   static List<(String, String)> _around(L l) => [
     ('body', l.aroundBody),
@@ -5333,6 +5358,78 @@ class _PlacementCard extends StatelessWidget {
           enabled: true,
           onChanged: (v) => update(topCm: v),
         ),
+        const SizedBox(height: Space.xl),
+        _FreePose(
+          pose: current['pose'] as Map<String, dynamic>?,
+          set: transform,
+        ),
+      ],
+    );
+  }
+}
+
+/// The piece's free move and turn (the 3D gizmo's, `panel.transform`):
+/// the shift along x, y, z to type, the turn it has, and a way back.
+class _FreePose extends StatelessWidget {
+  const _FreePose({required this.pose, required this.set});
+
+  final Map<String, dynamic>? pose;
+  final ValueChanged<Map<String, Object?>> set;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = Tokens.of(context);
+    final l = context.l;
+    final shift = [
+      for (final c in (pose?['shift_mm'] as List<dynamic>?) ?? const [0, 0, 0])
+        (c as num).toDouble(),
+    ];
+    final q = [
+      for (final c
+          in (pose?['rotation'] as List<dynamic>?) ?? const [0, 0, 0, 1])
+        (c as num).toDouble(),
+    ];
+    // The turn as an axis and an angle.
+    final w = q[3].clamp(-1.0, 1.0);
+    final angle = 2 * acos(w) * 180 / pi;
+    final s = sqrt(1 - w * w);
+    final axis = s < 1e-9 ? [0.0, 1.0, 0.0] : [q[0] / s, q[1] / s, q[2] / s];
+    void put(int i, double mm) {
+      final next = [...shift]..[i] = mm;
+      set({'shift_mm': next, 'axis': axis, 'angle_deg': angle});
+    }
+
+    final labels = [l.freeShiftX, l.freeShiftY, l.freeShiftZ];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          l.freeMoveHeader,
+          style: ts(fontSize: 13, fontWeight: FontWeight.w600, color: p.text),
+        ),
+        for (var i = 0; i < 3; i++) ...[
+          const SizedBox(height: Space.s),
+          _SliderRow(
+            label: labels[i],
+            value: (shift[i] / 10).clamp(-100, 100),
+            min: -100,
+            max: 100,
+            typedMin: -500,
+            typedMax: 500,
+            unit: Quantity.cm,
+            enabled: true,
+            onChanged: (v) => put(i, v * 10),
+          ),
+        ],
+        const SizedBox(height: Space.s),
+        Text(
+          l.freeTurn(angle.toStringAsFixed(1)),
+          style: ts(fontSize: 12, color: p.textMuted),
+        ),
+        if (pose != null) ...[
+          const SizedBox(height: Space.s),
+          OutlinedButton(onPressed: () => set({}), child: Text(l.freeReset)),
+        ],
       ],
     );
   }

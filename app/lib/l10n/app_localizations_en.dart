@@ -1390,6 +1390,33 @@ class LEn extends L {
   String get topHeight => 'Top height';
 
   @override
+  String get freeMoveHeader => 'Moved freely';
+
+  @override
+  String get freeShiftX => 'Across (x)';
+
+  @override
+  String get freeShiftY => 'Up (y)';
+
+  @override
+  String get freeShiftZ => 'Forward (z)';
+
+  @override
+  String freeTurn(String degrees) {
+    return 'Turned $degrees°';
+  }
+
+  @override
+  String get freeReset => 'Back to where it was placed';
+
+  @override
+  String get gizmoMoveOn =>
+      'Arrows: drag one to move the piece along that axis';
+
+  @override
+  String get gizmoTurnOn => 'Rings: drag one to turn the piece about that axis';
+
+  @override
   String get fabric => 'Fabric';
 
   @override

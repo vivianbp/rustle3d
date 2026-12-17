@@ -7,9 +7,9 @@ import '../frb_generated.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `adjust_by`, `board_scene`, `check`, `cloth_hit`, `corner_at`, `corner_landing`, `dressed_now`, `edge_spot`, `edited`, `environment`, `err`, `export_moving`, `export_to`, `extend_stroke`, `fall_back_if_failed`, `field_of_view`, `follow_agent_drape`, `forget_missing`, `form_now`, `form_soon`, `frame_from`, `frame_key`, `frozen_board`, `garment_view_size`, `gpu_solver`, `graphics`, `hidden_particles`, `import_from`, `live_body`, `long`, `look`, `looks_of`, `marker_spec`, `marks_of`, `motion_named`, `moving_avatar`, `new`, `new`, `offset_along`, `own_drape`, `parse_track`, `pick_cloth`, `piece_meshes`, `poisoned`, `press_board`, `pull_board`, `rebuild`, `refresh_avatar`, `render_garment`, `report`, `resync_if_due`, `rgba`, `run_created`, `run_with`, `save_scene`, `selected`, `set_busy`, `show_agent_drape`, `shown_in_3d`, `sim`, `solver`, `start_scene_photo`, `stroke_hit`, `subject`, `to_theme`, `top`, `workspace`, `write_failed`, `write_usd`
+// These functions are ignored because they are not marked as `pub`: `adjust_by`, `board_scene`, `check`, `cloth_hit`, `corner_at`, `corner_landing`, `dressed_now`, `edge_spot`, `edited`, `environment`, `err`, `export_moving`, `export_to`, `extend_stroke`, `fall_back_if_failed`, `field_of_view`, `follow_agent_drape`, `forget_missing`, `form_now`, `form_soon`, `frame_from`, `frame_key`, `frozen_board`, `garment_view_size`, `gizmo_target`, `gpu_solver`, `graphics`, `hidden_particles`, `import_from`, `live_body`, `long`, `look`, `looks_of`, `marker_spec`, `marks_of`, `motion_named`, `moving_avatar`, `new`, `new`, `offset_along`, `own_drape`, `parse_track`, `pick_cloth`, `piece_meshes`, `poisoned`, `press_board`, `pull_board`, `pull_gizmo`, `rebuild`, `refresh_avatar`, `render_garment`, `report`, `resync_if_due`, `rgba`, `run_created`, `run_with`, `save_scene`, `selected`, `set_busy`, `show_agent_drape`, `shown_in_3d`, `sim`, `solver`, `start_scene_photo`, `stroke_hit`, `subject`, `to_theme`, `top`, `workspace`, `write_failed`, `write_usd`
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `Graphics`, `View`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`
 
 /// The GPU adapter the UI composites on (Windows: its LUID; Linux: the
 /// device number of its DRM render node), so the views render on it and
@@ -248,6 +248,24 @@ abstract class Engine implements RustOpaqueInterface {
 
   /// Whether `garment` is hidden in the 3D view.
   bool garmentHidden({required String garment});
+
+  /// The gizmo to draw on the selected piece in 3D view `view`, with
+  /// the arrow tips and rings at a constant size on screen. `None`
+  /// while the drape runs, with nothing placed selected, or before the
+  /// view is drawn.
+  GizmoView? gizmo({required int view});
+
+  /// Pointer down at (`x`, `y`) of 3D view `view`: take the gizmo's
+  /// handle under it (the arrows, or with `rotate` the rings) and get
+  /// ready to drag it (`pull` moves it; [`Engine::release`] ends the
+  /// undo step). Returns whether a handle was taken; otherwise the
+  /// press is for something else.
+  bool gizmoPress({
+    required int view,
+    required double x,
+    required double y,
+    required bool rotate,
+  });
 
   /// Pictures of the avatar's head in every hairstyle (spec 61), with
   /// its body, skin and hair colour, `size` pixels square (32 to 512),
@@ -1004,6 +1022,42 @@ enum Gesture {
 
   /// Move the piece around the body (its placement).
   move,
+}
+
+/// The move / turn gizmo of the selected piece as drawn in a 3D view
+/// (spec 03). All in device pixels of the view.
+class GizmoView {
+  /// The piece's middle.
+  final double centreX;
+  final double centreY;
+
+  /// The tips of the arrows along x, y, z: `[x, y]` each, flattened.
+  final Float64List tips;
+
+  /// The rings about x, y, z: each a closed polyline, `[x, y]` points
+  /// flattened.
+  final List<Float64List> rings;
+
+  const GizmoView({
+    required this.centreX,
+    required this.centreY,
+    required this.tips,
+    required this.rings,
+  });
+
+  @override
+  int get hashCode =>
+      centreX.hashCode ^ centreY.hashCode ^ tips.hashCode ^ rings.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is GizmoView &&
+          runtimeType == other.runtimeType &&
+          centreX == other.centreX &&
+          centreY == other.centreY &&
+          tips == other.tips &&
+          rings == other.rings;
 }
 
 /// A hairstyle (`avatar.set_hair`'s `style`) and a PNG picture of the

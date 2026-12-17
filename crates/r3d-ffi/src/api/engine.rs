@@ -32,6 +32,7 @@ use crate::cloth::{
 use crate::forms::{FormKey, Forms};
 use crate::frame::{FrameKey, Shown};
 use crate::framing::Framing;
+use crate::gizmo;
 use crate::photo::{Look, OpenScene, PhotoJob, SCENE_SAMPLES, Subject};
 use crate::sim::SimThread;
 use r3d_core::seam::Track;
@@ -788,6 +789,20 @@ pub struct Engine {
     prints: Mutex<Prints>,
     /// The garments' reliefs, drawn or read once.
     reliefs: Mutex<Reliefs>,
+}
+
+/// The move / turn gizmo of the selected piece as drawn in a 3D view
+/// (spec 03). All in device pixels of the view.
+#[derive(Debug, Clone)]
+pub struct GizmoView {
+    /// The piece's middle.
+    pub centre_x: f64,
+    pub centre_y: f64,
+    /// The tips of the arrows along x, y, z: `[x, y]` each, flattened.
+    pub tips: Vec<f64>,
+    /// The rings about x, y, z: each a closed polyline, `[x, y]` points
+    /// flattened.
+    pub rings: Vec<Vec<f64>>,
 }
 
 /// An arrangement point of the imported body as drawn in a 3D view.
@@ -2203,6 +2218,254 @@ impl Engine {
                 })
             })
             .collect())
+    }
+
+    /// The piece the gizmo is on: the first selected one that is placed
+    /// and shown, with the middle of its cloth now (m). `None` while the
+    /// drape runs, or when nothing fits.
+    fn gizmo_target(&self) -> Result<Option<(PanelId, glam::Vec3)>, ApiError> {
+        if self.simulation_status()?.running {
+            return Ok(None);
+        }
+        let selected = self.selected()?.clone();
+        let positions = self
+            .sim
+            .lock()
+            .map_err(|_| poisoned())?
+            .as_ref()
+            .map(|t| t.latest().positions)
+            .unwrap_or_default();
+        let ws = self.workspace()?;
+        let project = ws.session().project();
+        let cloth = self.cloth.lock().map_err(|_| poisoned())?;
+        for panel in selected {
+            if project.panel(panel).and_then(|p| p.placement).is_none() {
+                continue;
+            }
+            let Some(piece) = cloth
+                .iter()
+                .flat_map(|d| &d.pieces)
+                .find(|p| p.panel == panel)
+            else {
+                continue;
+            };
+            let Some(points) = positions.get(piece.particles.clone()) else {
+                continue;
+            };
+            if points.is_empty() {
+                continue;
+            }
+            return Ok(Some((
+                panel,
+                points.iter().sum::<glam::Vec3>() / points.len() as f32,
+            )));
+        }
+        Ok(None)
+    }
+
+    /// The gizmo to draw on the selected piece in 3D view `view`, with
+    /// the arrow tips and rings at a constant size on screen. `None`
+    /// while the drape runs, with nothing placed selected, or before the
+    /// view is drawn.
+    #[frb(sync)]
+    pub fn gizmo(&self, view: u32) -> Result<Option<GizmoView>, ApiError> {
+        let Some((_, centre)) = self.gizmo_target()? else {
+            return Ok(None);
+        };
+        let slot = self.graphics()?;
+        let (Some(g), Some(v)) = (
+            slot.as_ref(),
+            slot.as_ref()
+                .and_then(|g| g.views.get(&view))
+                .filter(|v| matches!(v.kind, ViewKind::Garment)),
+        ) else {
+            return Ok(None);
+        };
+        let project = |p: glam::Vec3| g.camera.project(p, v.width, v.height).map(|(px, _)| px);
+        let (Some(at), Some(size)) = (project(centre), gizmo::world_size(&project, centre)) else {
+            return Ok(None);
+        };
+        let flat = |ps: &[glam::Vec2]| -> Vec<f64> {
+            ps.iter()
+                .flat_map(|p| [f64::from(p.x), f64::from(p.y)])
+                .collect()
+        };
+        let tips: Vec<glam::Vec2> = (0..3)
+            .map(|i| project(centre + gizmo::axis(i) * size).unwrap_or(at))
+            .collect();
+        let rings = (0..3)
+            .map(|i| {
+                let points: Vec<glam::Vec2> = gizmo::ring(centre, i, size)
+                    .into_iter()
+                    .filter_map(|p| project(p))
+                    .collect();
+                flat(&points)
+            })
+            .collect();
+        Ok(Some(GizmoView {
+            centre_x: f64::from(at.x),
+            centre_y: f64::from(at.y),
+            tips: flat(&tips),
+            rings,
+        }))
+    }
+
+    /// Pointer down at (`x`, `y`) of 3D view `view`: take the gizmo's
+    /// handle under it (the arrows, or with `rotate` the rings) and get
+    /// ready to drag it (`pull` moves it; [`Engine::release`] ends the
+    /// undo step). Returns whether a handle was taken; otherwise the
+    /// press is for something else.
+    #[frb(sync)]
+    pub fn gizmo_press(&self, view: u32, x: f64, y: f64, rotate: bool) -> Result<bool, ApiError> {
+        let Some((panel, centre)) = self.gizmo_target()? else {
+            return Ok(false);
+        };
+        let from = self
+            .workspace()?
+            .session()
+            .project()
+            .panel(panel)
+            .and_then(|p| p.placement)
+            .and_then(|p| p.pose)
+            .unwrap_or(r3d_core::Pose::IDENTITY);
+        let slot = self.graphics()?;
+        let (Some(g), Some(v)) = (
+            slot.as_ref(),
+            slot.as_ref()
+                .and_then(|g| g.views.get(&view))
+                .filter(|v| matches!(v.kind, ViewKind::Garment)),
+        ) else {
+            return Ok(false);
+        };
+        let project = |p: glam::Vec3| g.camera.project(p, v.width, v.height).map(|(px, _)| px);
+        let (Some(at), Some(size)) = (project(centre), gizmo::world_size(&project, centre)) else {
+            return Ok(false);
+        };
+        let cursor = glam::Vec2::new(x as f32, y as f32);
+        let near = |points: Vec<glam::Vec2>| {
+            points
+                .windows(2)
+                .filter_map(|w| match w {
+                    [a, b] => Some(gizmo::distance_to_segment(cursor, *a, *b)),
+                    _ => None,
+                })
+                .fold(f32::MAX, f32::min)
+        };
+        let handle = (0..3)
+            .map(|i| {
+                if rotate {
+                    let ring = gizmo::ring(centre, i, size);
+                    (
+                        near(ring.into_iter().filter_map(|p| project(p)).collect()),
+                        gizmo::Handle::Ring(i),
+                    )
+                } else {
+                    let tip = project(centre + gizmo::axis(i) * size).unwrap_or(at);
+                    (near(vec![at, tip]), gizmo::Handle::Arrow(i))
+                }
+            })
+            .filter(|(d, _)| *d <= gizmo::GRAB_PX)
+            .min_by(|a, b| a.0.total_cmp(&b.0))
+            .map(|(_, h)| h);
+        let Some(handle) = handle else {
+            return Ok(false);
+        };
+        let (origin, dir) = g.camera.ray(x as f32, y as f32, v.width, v.height);
+        let last = match handle {
+            gizmo::Handle::Arrow(i) => gizmo::along_axis(origin, dir, centre, gizmo::axis(i)),
+            gizmo::Handle::Ring(i) => gizmo::around_axis(origin, dir, centre, gizmo::axis(i)),
+        };
+        drop(slot);
+        let Some(last) = last else {
+            return Ok(false);
+        };
+        *self.held.lock().map_err(|_| poisoned())? = Some(Held {
+            particle: 0,
+            anchor: centre,
+            tool: Tool::Gizmo {
+                panel,
+                handle,
+                from,
+                centre,
+                last,
+                total: 0.0,
+            },
+        });
+        Ok(true)
+    }
+
+    /// The pointer moved after [`Engine::gizmo_press`]: move or turn the
+    /// piece as far as the handle was dragged (`panel.transform`, merged
+    /// into one undo step), and lay the cloth out again there.
+    fn pull_gizmo(&self, view: u32, tool: Tool, x: f64, y: f64) -> Result<(), ApiError> {
+        let Tool::Gizmo {
+            panel,
+            handle,
+            from,
+            centre,
+            last,
+            total,
+        } = tool
+        else {
+            return Ok(());
+        };
+        let (origin, dir) = {
+            let slot = self.graphics()?;
+            let (Some(g), Some(v)) = (
+                slot.as_ref(),
+                slot.as_ref().and_then(|g| g.views.get(&view)),
+            ) else {
+                return Ok(());
+            };
+            g.camera.ray(x as f32, y as f32, v.width, v.height)
+        };
+        let now = match handle {
+            gizmo::Handle::Arrow(i) => gizmo::along_axis(origin, dir, centre, gizmo::axis(i)),
+            gizmo::Handle::Ring(i) => gizmo::around_axis(origin, dir, centre, gizmo::axis(i)),
+        };
+        let Some(now) = now else {
+            return Ok(());
+        };
+        let step = now - last;
+        // A ring's angle jumps by a turn past ±180°.
+        let step = match handle {
+            gizmo::Handle::Ring(_) => {
+                (step + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU)
+                    - std::f32::consts::PI
+            }
+            gizmo::Handle::Arrow(_) => step,
+        };
+        let total = total + step;
+        let pose = match handle {
+            gizmo::Handle::Arrow(i) => {
+                r3d_core::Pose::new(from.shift() + gizmo::shift_mm(i, total), from.turn())
+            }
+            gizmo::Handle::Ring(i) => r3d_core::Pose::new(
+                from.shift(),
+                gizmo::turned(from.turn(), i, f64::from(total)),
+            ),
+        };
+        let (axis, angle) = pose.turn().to_axis_angle();
+        let command = serde_json::json!({
+            "type": "panel.transform",
+            "panel": panel,
+            "shift_mm": pose.shift_mm,
+            "axis": axis.to_array(),
+            "angle_deg": angle.to_degrees(),
+        });
+        self.run_dragging(command.to_string())?;
+        self.rebuild(false)?;
+        if let Some(h) = self.held.lock().map_err(|_| poisoned())?.as_mut() {
+            h.tool = Tool::Gizmo {
+                panel,
+                handle,
+                from,
+                centre,
+                last: now,
+                total,
+            };
+        }
+        Ok(())
     }
 
     /// Move the imported body's arrangement point `name` (`left_elbow`…)
@@ -4480,6 +4743,10 @@ impl Engine {
         if let Tool::Corner { .. } | Tool::Edge { .. } | Tool::Piece { .. } = held.tool {
             return self.pull_board(view, held.tool, x, y);
         }
+        if let Tool::Gizmo { .. } = held.tool {
+            self.pull_gizmo(view, held.tool, x, y)?;
+            return Ok(None);
+        }
         let anchor = held.anchor;
         let slot = self.graphics()?;
         let (Some(g), Some(v)) = (
@@ -4531,8 +4798,10 @@ impl Engine {
                     applied: self.adjust_by(step, applied, total),
                 }
             }
-            // Board tools are handled above.
-            Tool::Corner { .. } | Tool::Edge { .. } | Tool::Piece { .. } => held.tool,
+            // Board tools and the gizmo are handled above.
+            Tool::Corner { .. } | Tool::Edge { .. } | Tool::Piece { .. } | Tool::Gizmo { .. } => {
+                held.tool
+            }
             Tool::Move { panel, from, .. } => {
                 // Around the vertical axis by the angle swept, up or down
                 // by the height dragged; the pieces start again there.
@@ -4566,7 +4835,8 @@ impl Engine {
             | Tool::Move { .. }
             | Tool::Corner { .. }
             | Tool::Edge { .. }
-            | Tool::Piece { .. } => None,
+            | Tool::Piece { .. }
+            | Tool::Gizmo { .. } => None,
         })
     }
 

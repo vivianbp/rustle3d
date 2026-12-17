@@ -1337,6 +1337,32 @@ class LZh extends L {
   String get topHeight => '顶部高度';
 
   @override
+  String get freeMoveHeader => '自由移动';
+
+  @override
+  String get freeShiftX => '横向（x）';
+
+  @override
+  String get freeShiftY => '高度（y）';
+
+  @override
+  String get freeShiftZ => '向前（z）';
+
+  @override
+  String freeTurn(String degrees) {
+    return '已旋转 $degrees°';
+  }
+
+  @override
+  String get freeReset => '回到放置的位置';
+
+  @override
+  String get gizmoMoveOn => '箭头：拖动一个箭头，沿该轴移动裁片';
+
+  @override
+  String get gizmoTurnOn => '圆环：拖动一个圆环，绕该轴旋转裁片';
+
+  @override
   String get fabric => '面料';
 
   @override

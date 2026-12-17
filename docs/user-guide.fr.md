@@ -3,7 +3,7 @@ Traduction française de user-guide.md (la source fait foi), publiée sur
 app.rustle3d.com. Elle suit le guide anglais dans le même commit ; après
 l'avoir mise à jour : ./scripts/guide-hash.sh --write (check.sh échoue tant
 que source-sha256 n'est pas le hash du guide anglais).
-source-sha256: 87e1d08a6a7c86cb
+source-sha256: 16de9ae44ab2b040
 -->
 
 # Guide d’utilisation de Rustle3D
@@ -1011,6 +1011,17 @@ rend le corps).
 - **⇧-glisser** un ourlet sur le vêtement pour l’allonger ou le
   raccourcir ; **⇧-glisser** une couture pour la reprendre ou la relâcher.
   Le patron suit.
+- **Déplacer une pièce librement** : tant que le drapé ne tourne pas,
+  sélectionnez une pièce placée sur le corps. Trois flèches colorées
+  apparaissent en son milieu (x latéral, y haut, z avant) : glissez-en une
+  pour faire coulisser la pièce le long de cet axe. Appuyez sur **W** pour
+  les remplacer par trois anneaux, et glissez-en un pour faire tourner la
+  pièce autour de cet axe. Chaque glissement est une seule étape
+  d’annulation, et le drapé repart de la nouvelle place de la pièce.
+  **Déplacée librement**, dans l’inspecteur, montre le décalage, que vous
+  pouvez saisir, et **Retour à l’endroit où elle était placée** l’efface.
+  Régler l’angle ou la hauteur garde le déplacement libre ; **Arranger
+  autour du corps**, et couper ou refléter une pièce, l’effacent.
 - **⌘-glisser** une pièce pour la déplacer autour du corps, ou réglez sa
   place dans l’inspecteur (autour du corps, d’un bras, d’une jambe, ou à
   plat ; angle et hauteur). Une manche placée sur un bras commence le long

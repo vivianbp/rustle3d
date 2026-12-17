@@ -1394,6 +1394,34 @@ class LEs extends L {
   String get topHeight => 'Altura superior';
 
   @override
+  String get freeMoveHeader => 'Movida libremente';
+
+  @override
+  String get freeShiftX => 'Lateral (x)';
+
+  @override
+  String get freeShiftY => 'Altura (y)';
+
+  @override
+  String get freeShiftZ => 'Adelante (z)';
+
+  @override
+  String freeTurn(String degrees) {
+    return 'Girada $degrees°';
+  }
+
+  @override
+  String get freeReset => 'Volver a donde se colocó';
+
+  @override
+  String get gizmoMoveOn =>
+      'Flechas: arrastre una para mover la pieza a lo largo de ese eje';
+
+  @override
+  String get gizmoTurnOn =>
+      'Anillos: arrastre uno para girar la pieza en torno a ese eje';
+
+  @override
   String get fabric => 'Tela';
 
   @override

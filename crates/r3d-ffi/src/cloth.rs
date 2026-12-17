@@ -59,6 +59,18 @@ pub(crate) enum Tool {
         from: r3d_core::Placement,
         running: bool,
     },
+    /// Drag a handle of the 3D gizmo (`panel.transform`): the piece's pose
+    /// and centre when pressed, where the pointer's ray found the handle
+    /// last (`last`: metres along an arrow, radians about a ring), and the
+    /// sum of the changes so far.
+    Gizmo {
+        panel: PanelId,
+        handle: crate::gizmo::Handle,
+        from: r3d_core::Pose,
+        centre: glam::Vec3,
+        last: f32,
+        total: f32,
+    },
     /// On the board: move a corner (`point.move`) from where it was; `grab`
     /// is where the pointer pressed (mm).
     Corner {

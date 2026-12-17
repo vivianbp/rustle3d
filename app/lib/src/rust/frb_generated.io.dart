@@ -89,6 +89,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   FitLegend dco_decode_box_autoadd_fit_legend(dynamic raw);
 
   @protected
+  GizmoView dco_decode_box_autoadd_gizmo_view(dynamic raw);
+
+  @protected
   Movement dco_decode_box_autoadd_movement(dynamic raw);
 
   @protected
@@ -152,6 +155,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Gesture dco_decode_gesture(dynamic raw);
 
   @protected
+  GizmoView dco_decode_gizmo_view(dynamic raw);
+
+  @protected
   HairPreview dco_decode_hair_preview(dynamic raw);
 
   @protected
@@ -177,6 +183,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<HairPreview> dco_decode_list_hair_preview(dynamic raw);
+
+  @protected
+  List<Float64List> dco_decode_list_list_prim_f_64_strict(dynamic raw);
 
   @protected
   List<PickedPoint> dco_decode_list_picked_point(dynamic raw);
@@ -216,6 +225,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   FitLegend? dco_decode_opt_box_autoadd_fit_legend(dynamic raw);
+
+  @protected
+  GizmoView? dco_decode_opt_box_autoadd_gizmo_view(dynamic raw);
 
   @protected
   Movement? dco_decode_opt_box_autoadd_movement(dynamic raw);
@@ -368,6 +380,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   FitLegend sse_decode_box_autoadd_fit_legend(SseDeserializer deserializer);
 
   @protected
+  GizmoView sse_decode_box_autoadd_gizmo_view(SseDeserializer deserializer);
+
+  @protected
   Movement sse_decode_box_autoadd_movement(SseDeserializer deserializer);
 
   @protected
@@ -439,6 +454,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Gesture sse_decode_gesture(SseDeserializer deserializer);
 
   @protected
+  GizmoView sse_decode_gizmo_view(SseDeserializer deserializer);
+
+  @protected
   HairPreview sse_decode_hair_preview(SseDeserializer deserializer);
 
   @protected
@@ -468,6 +486,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<HairPreview> sse_decode_list_hair_preview(SseDeserializer deserializer);
+
+  @protected
+  List<Float64List> sse_decode_list_list_prim_f_64_strict(
+    SseDeserializer deserializer,
+  );
 
   @protected
   List<PickedPoint> sse_decode_list_picked_point(SseDeserializer deserializer);
@@ -513,6 +536,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   FitLegend? sse_decode_opt_box_autoadd_fit_legend(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  GizmoView? sse_decode_opt_box_autoadd_gizmo_view(
     SseDeserializer deserializer,
   );
 
@@ -694,6 +722,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_gizmo_view(
+    GizmoView self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_movement(Movement self, SseSerializer serializer);
 
   @protected
@@ -775,6 +809,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_gesture(Gesture self, SseSerializer serializer);
 
   @protected
+  void sse_encode_gizmo_view(GizmoView self, SseSerializer serializer);
+
+  @protected
   void sse_encode_hair_preview(HairPreview self, SseSerializer serializer);
 
   @protected
@@ -810,6 +847,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_list_hair_preview(
     List<HairPreview> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_list_prim_f_64_strict(
+    List<Float64List> self,
     SseSerializer serializer,
   );
 
@@ -879,6 +922,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_opt_box_autoadd_fit_legend(
     FitLegend? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_gizmo_view(
+    GizmoView? self,
     SseSerializer serializer,
   );
 

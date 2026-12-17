@@ -706,6 +706,21 @@
   "aroundAngle": "Around (0 = front)",
   "aroundArmAngle": "Around the arm (0 = outside)",
   "topHeight": "Top height",
+  "freeMoveHeader": "Moved freely",
+  "freeShiftX": "Across (x)",
+  "freeShiftY": "Up (y)",
+  "freeShiftZ": "Forward (z)",
+  "freeTurn": "Turned {degrees}°",
+  "@freeTurn": {
+    "placeholders": {
+      "degrees": {
+        "type": "String"
+      }
+    }
+  },
+  "freeReset": "Back to where it was placed",
+  "gizmoMoveOn": "Arrows: drag one to move the piece along that axis",
+  "gizmoTurnOn": "Rings: drag one to turn the piece about that axis",
   "fabric": "Fabric",
   "garments": "Garments",
   "garmentsHint": "Worn from the body out: a garment drapes over the ones above it in the list.",

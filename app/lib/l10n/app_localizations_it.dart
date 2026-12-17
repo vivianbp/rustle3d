@@ -1396,6 +1396,34 @@ class LIt extends L {
   String get topHeight => 'Altezza bordo alto';
 
   @override
+  String get freeMoveHeader => 'Spostato liberamente';
+
+  @override
+  String get freeShiftX => 'Laterale (x)';
+
+  @override
+  String get freeShiftY => 'Altezza (y)';
+
+  @override
+  String get freeShiftZ => 'Avanti (z)';
+
+  @override
+  String freeTurn(String degrees) {
+    return 'Ruotato di $degrees°';
+  }
+
+  @override
+  String get freeReset => 'Torna dove era stato posizionato';
+
+  @override
+  String get gizmoMoveOn =>
+      'Frecce: trascinane una per spostare il pezzo lungo quell\'asse';
+
+  @override
+  String get gizmoTurnOn =>
+      'Anelli: trascinane uno per ruotare il pezzo attorno a quell\'asse';
+
+  @override
   String get fabric => 'Tessuto';
 
   @override

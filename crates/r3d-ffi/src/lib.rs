@@ -11,6 +11,7 @@ mod cloth;
 mod forms;
 mod frame;
 mod framing;
+mod gizmo;
 mod photo;
 mod portrait;
 mod sew;
