@@ -1,6 +1,6 @@
 # 27 — Imported avatars
 
-Provenance: maintainer's functional brief (ROADMAP M31: import a body in OBJ, glTF or GLB, the user owning its licence; check the collision mesh before draping; arrangement points placed with help and checked; motions only with a usable skeleton); open standards (Wavefront OBJ, glTF 2.0; PLY and STL, for body scans: maintainer's brief 2026-11-26, ROADMAP M40); public papers: generalized winding numbers (Jacobson, Kavan & Sorkine-Hornung 2013) and their fast hierarchical evaluation (Barill, Dickson, Schmidt, Levin & Jacobson 2018) for the sign of the distance field of open meshes, the solid angle of a triangle (Van Oosterom & Strackee 1983), angle-weighted pseudo-normals (Bærentzen & Aanæs 2005, already used for the built-in body); general tailoring knowledge (girths taken as a tape around the body, body proportions as fractions of stature); motions (maintainer's brief 2026-11-23, ROADMAP M37: an imported body moves, its own skeleton mapped onto ours when it has one, otherwise our skeleton fitted to it and skin weights computed): the glTF 2.0 specification (skins, inverse bind matrices, `JOINTS_0`/`WEIGHTS_0`), closest-point skin weight transfer (Abdrashitov et al., SIGGRAPH Asia 2023 Technical Communications, as in spec 15), our own placement of the skeleton.
+Provenance: maintainer's functional brief (ROADMAP M31: import a body in OBJ, glTF or GLB, the user owning its licence; check the collision mesh before draping; arrangement points placed with help and checked; motions only with a usable skeleton); open standards (Wavefront OBJ, glTF 2.0; PLY and STL, for body scans: maintainer's brief 2026-11-26, ROADMAP M40); public papers: generalized winding numbers (Jacobson, Kavan & Sorkine-Hornung 2013) and their fast hierarchical evaluation (Barill, Dickson, Schmidt, Levin & Jacobson 2018) for the sign of the distance field of open meshes, the solid angle of a triangle (Van Oosterom & Strackee 1983), angle-weighted pseudo-normals (Bærentzen & Aanæs 2005, already used for the built-in body); general tailoring knowledge (girths taken as a tape around the body, body proportions as fractions of stature); motions (maintainer's brief 2026-11-23, ROADMAP M37: an imported body moves, its own skeleton mapped onto ours when it has one, otherwise our skeleton fitted to it and skin weights computed): the glTF 2.0 specification (skins, inverse bind matrices, `JOINTS_0`/`WEIGHTS_0`), closest-point skin weight transfer (Abdrashitov et al., SIGGRAPH Asia 2023 Technical Communications, as in spec 15), our own placement of the skeleton; simplifying a dense body (maintainer's brief 2026-12-16): surface simplification by quadric error metrics (Garland & Heckbert, SIGGRAPH 1997, as in spec 15's levels of detail) and the link condition that keeps a surface a manifold (Dey, Edelsbrunner, Guha & Nekhayev 1999).
 
 ## Status (2026-11-26, M40)
 
@@ -22,6 +22,11 @@ game export skins it.
 
 2026-11-26 (M40): bodies in PLY and STL, the formats of most body
 scanners.
+
+2026-12-16: a dense body can be simplified to a triangle count on import
+(`simplify_to`, schema v40, `avatar.simplify`, `r3d avatar import
+--simplify-to`), before the distance field, the skin and the views are
+built; the check says the triangles before and after and the deviation.
 
 Not yet: an imported body in other sizes than its own (every size
 drapes on the same body), automatic fit of the arrangement points as the
@@ -68,6 +73,29 @@ can, I check where the arms and legs are, and I drape a shirt on it.
   imported body; `avatar.remove_mesh` goes back to the built-in body
   with the same measurements.
 - Above 2 000 000 triangles a file is refused (`mesh.too_large`).
+- **Simplifying** (optional, never automatic): `simplify_to` (500 to
+  2 000 000 triangles; `avatar.import`, `avatar.import_mesh`, changed or
+  removed afterwards by `avatar.simplify`; stored with the body, schema
+  v40) reduces the body to about that many triangles when it has more,
+  after the file is read, oriented and placed, and before the check, the
+  points, the measurements, the skin and the distance field: they all see
+  the simplified body, so a 1 M-triangle scan is as light to drape on as
+  a 20 k one. The file in `avatars/` is never changed (the original is
+  the file; changing the target only re-reads it). The method is the
+  quadric edge collapse of `r3d_geom::decimate` (spec 15), a collapse
+  taking a vertex onto a neighbour: the simplified body uses a subset of
+  the file's vertices, so its silhouette is the original's with only the
+  flattest parts thinned. A collapse is refused when it would pinch the
+  surface (link condition) or turn a triangle over; vertices on a boundary
+  or a non-manifold edge never move. So a closed body stays closed (one
+  piece per piece, no hole appears) and an open one keeps its open edges
+  (it may then stop above the target: `mesh.simplify_short`). The file's
+  skin weights and skeleton are kept: each remaining vertex keeps its
+  own joints and weights (no averaging), the joints do not change, so a
+  game character still moves with its own skeleton. Texture coordinates,
+  normals and materials are not read by the import anyway. The height,
+  scale, orientation and the hips' centring are taken from the whole
+  file, not the simplified body.
 
 ### Units, up axis and facing
 Stored with the body (`scale`, `up`, `turn_deg`), detected on import
@@ -98,6 +126,14 @@ result and shown when the drape starts in the app.
 - `mesh.empty` (error), `mesh.too_large` (error), `mesh.heavy`
   (warning, more than 300 000 triangles: the field and views get slow),
   `mesh.coarse` (warning, fewer than 2 000).
+- `mesh.simplified` (info, `from`, `to`, `deviation_mm`): the body was
+  simplified; `mesh.simplify_deviation` (warning, `deviation_mm`): the
+  simplified surface lies more than 2 mm from a vertex of the file;
+  `mesh.simplify_short` (warning, `target`, `triangles`): more than 5 %
+  above the target (open edges stay). The deviation is measured from the
+  file's vertices (at most 200 000, evenly spread) to the simplified
+  surface; as the other way round is zero (the vertices are the file's),
+  it is the Hausdorff distance up to the sampling.
 - `mesh.open` (warning, `holes`, `edges`): boundary loops. The field
   is then signed by winding numbers near them (below).
 - `mesh.non_manifold` (warning, `edges`): edges shared by more than two
@@ -122,7 +158,8 @@ result and shown when the drape starts in the app.
 - `motion.rig` (info, `source`): what places the skeleton the body
   moves with: `file` (the file's own skeleton) or `points` (the
   arrangement points).
-The report also gives the triangle and vertex counts, the height, the
+The report also gives the triangle counts (`triangles` used,
+`original_triangles` in the file, `deviation_mm` when simplified), the vertex count, the height, the
 orientation and the arrangement points with their distance to the
 surface (negative inside).
 
@@ -247,6 +284,14 @@ file has it (an A or a T pose, its own proportions). So:
   `avatar.set_point`, `avatar.guess_points`, `avatar.remove_mesh`) has
   an apply → undo → redo test; the golden file v18 holds an imported
   body.
+- Simplifying: the built-in body (about 14 000 triangles) imported with
+  `simplify_to` 5 000 has at most 5 000 triangles, stays closed
+  (no `mesh.open`), reports its deviation (a few mm: above 2 mm warns),
+  measures its height within a centimetre and drapes; a game character
+  simplified keeps its own skeleton (`motion.rig` `file`); the file in
+  `avatars/` is byte-identical; a sphere or a cube decimated stays
+  closed; `avatar.simplify` has an apply → undo → redo test; golden v40
+  holds `simplify_to`.
 - Motions (M37): a game character (the built-in body under another
   rig's joint names, its twist bones unknown to us) imported as GLB
   moves with its own skeleton (`motion.rig` `file`), each point of its

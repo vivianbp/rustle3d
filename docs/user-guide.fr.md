@@ -3,7 +3,7 @@ Traduction française de user-guide.md (la source fait foi), publiée sur
 app.rustle3d.com. Elle suit le guide anglais dans le même commit ; après
 l'avoir mise à jour : ./scripts/guide-hash.sh --write (check.sh échoue tant
 que source-sha256 n'est pas le hash du guide anglais).
-source-sha256: 87e1d08a6a7c86cb
+source-sha256: 2ef6a6e678803e9a
 -->
 
 # Guide d’utilisation de Rustle3D
@@ -308,6 +308,19 @@ poser problème au drapé :
   **Rotation** ;
 - des triangles tournés vers l’intérieur, qui sont retournés pour vous.
 Le bouton Corps affiche un point tant que quelque chose mérite un coup d’œil.
+
+Un scan très dense (des centaines de milliers de triangles) est lent à
+draper. En ligne de commande, `r3d avatar import projet.r3d scan.obj
+--simplify-to 30000` (ou un agent IA, avec `simplify_to` ou
+`avatar.simplify`) réduit le corps à environ ce nombre de triangles avant
+tout calcul. La silhouette est conservée, un corps fermé reste fermé et un
+personnage garde son squelette et son skinning ; votre fichier n’est jamais
+modifié, et le nombre peut être changé ou retiré plus tard. La fenêtre
+Vérifier le corps indique combien de triangles a le fichier et combien sont
+utilisés, et à quelle distance de lui se trouve la surface simplifiée (un
+avertissement au-delà de 2 mm : choisissez un nombre plus élevé). Un scan
+troué ne peut pas toujours atteindre le nombre, car le bord de ses trous
+reste tel quel. L’Importer un corps… de l’app ne simplifie pas encore.
 
 Les **points de placement** indiquent au drapé où se trouvent la poitrine,
 la taille, les hanches et l’entrejambe, ainsi que les épaules, les coudes,
@@ -1593,7 +1606,8 @@ Blender ; le placement en SVG ou PDF et le dossier technique en PDF.
   pose A : en pose T, déplacez les points des épaules, des coudes et des
   poignets. Les glTF compressés (Draco, meshopt) ne peuvent pas être lus ;
   les fichiers de plus de 2 millions de triangles sont refusés, et au-delà
-  de 300 000 les vues et le tombé ralentissent.
+  de 300 000 les vues et le tombé ralentissent (simplifiez un tel corps à
+  l’import, en ligne de commande).
 - Le matelassage est simulé comme une seule couche (tissu, rembourrage et
   doublure ensemble) : ses gonflements sont dessinés sur le vêtement, pas
   simulés, et une pièce matelassée a un maillage plus fin, si bien qu’une
