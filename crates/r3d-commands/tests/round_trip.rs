@@ -101,6 +101,12 @@ fn every_command_round_trips() {
         "hash": loaded.hash}),
     );
     h.round_trip(json!({"type": "avatar.orient", "turn_deg": 10}));
+    h.round_trip(json!({"type": "avatar.simplify", "to": 6000}));
+    h.round_trip(json!({"type": "avatar.simplify"}));
+    h.round_trip(
+        json!({"type": "avatar.import_mesh", "file": "avatars/body.obj",
+        "hash": loaded.hash, "simplify_to": 5000}),
+    );
     h.round_trip(json!({"type": "avatar.set_point", "point": "waist", "at_mm": [0, 1000, 0]}));
     h.round_trip(json!({"type": "avatar.guess_points"}));
     h.round_trip(json!({"type": "avatar.remove_mesh"}));

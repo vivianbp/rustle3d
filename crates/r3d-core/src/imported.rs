@@ -24,6 +24,11 @@ pub struct AvatarMesh {
     /// Turn about the vertical (degrees, counter-clockwise seen from
     /// above) after the up axis, so that the body faces +Z.
     pub turn_deg: f64,
+    /// Triangle count the body is simplified to before the distance
+    /// field, the skin and the views are built (spec 27); none: used as
+    /// the file has it. The file itself is never changed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub simplify_to: Option<u32>,
     /// The arrangement points (mm, in the avatar's frame: Y up, facing
     /// +Z, the body's left at +x, feet at y = 0).
     pub points: BTreeMap<BodyPoint, [f64; 3]>,

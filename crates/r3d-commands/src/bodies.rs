@@ -118,6 +118,8 @@ pub struct Orientation {
     pub up: UpAxis,
     /// Degrees about the vertical (right-handed), after the up axis.
     pub turn_deg: f64,
+    /// Triangles the body is simplified to, if it is.
+    pub simplify_to: Option<u32>,
 }
 
 impl Orientation {
@@ -126,6 +128,7 @@ impl Orientation {
             scale: mesh.scale,
             up: mesh.up,
             turn_deg: mesh.turn_deg,
+            simplify_to: mesh.simplify_to,
         }
     }
 }
@@ -157,7 +160,9 @@ pub struct Placed {
     pub positions: Vec<Vec3>,
     /// Facing outward, without flat triangles.
     pub triangles: Vec<[u32; 3]>,
-    /// As in the file.
+    /// What simplifying the body did, when it was.
+    pub simplified: Option<Simplified>,
+    /// As in the file (before any simplification).
     pub topology: Topology,
     /// What turning the triangles outward changed.
     pub oriented: Oriented,
@@ -170,6 +175,57 @@ pub struct Placed {
     /// Each vertex's joints and weights in that skeleton, when the file
     /// gives them for every vertex; empty otherwise.
     pub joint_weights: Vec<r3d_io::model::Influence>,
+}
+
+/// A body simplified before use (spec 27).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Simplified {
+    /// Triangles before.
+    pub from: usize,
+    /// The farthest a vertex of the original lies from the simplified
+    /// surface (mm).
+    pub deviation_mm: f64,
+}
+
+/// At most this many vertices of the original are measured against the
+/// simplified surface (evenly spread).
+const DEVIATION_SAMPLES: usize = 200_000;
+
+/// Simplify a placed body to about `target` triangles by quadric edge
+/// collapses (`r3d_geom::decimate`, which keeps boundary edges, never
+/// opens a hole and keeps closed surfaces closed): the new positions,
+/// triangles, the old index of each new vertex, and the deviation.
+fn simplify(
+    positions: &[Vec3],
+    triangles: &[[u32; 3]],
+    target: usize,
+) -> (Vec<Vec3>, Vec<[u32; 3]>, Vec<u32>, Simplified) {
+    let kept = r3d_geom::decimate::decimate(positions, &[], triangles, target);
+    let (old_of, kept) = r3d_geom::decimate::compact(&kept);
+    let small: Vec<Vec3> = old_of
+        .iter()
+        .filter_map(|v| positions.get(*v as usize).copied())
+        .collect();
+    let finder = Nearest::new(&small, &kept);
+    let mut used: Vec<u32> = triangles.iter().flatten().copied().collect();
+    used.sort_unstable();
+    used.dedup();
+    let stride = used.len().div_ceil(DEVIATION_SAMPLES).max(1);
+    let deviation = used
+        .iter()
+        .step_by(stride)
+        .filter_map(|v| positions.get(*v as usize))
+        .filter_map(|p| {
+            let (t, w) = finder.find(*p)?;
+            let [a, b, c] = t.map(|i| small.get(i as usize).copied().unwrap_or_default());
+            Some(p.distance(a * w.x + b * w.y + c * w.z))
+        })
+        .fold(0.0f32, f32::max);
+    let simplified = Simplified {
+        from: triangles.len(),
+        deviation_mm: (f64::from(deviation) * 10_000.0).round() / 10.0,
+    };
+    (small, kept, old_of, simplified)
 }
 
 /// The hips' band (fractions of the height), where the body's front and
@@ -198,10 +254,27 @@ fn place(l: &Loaded, o: Orientation) -> Placed {
     let mut triangles = l.model.triangles.clone();
     let topology = trimesh::topology(&positions, &triangles);
     let oriented = trimesh::orient(&positions, &mut triangles);
-    let triangles = trimesh::without_degenerate(&positions, &triangles);
+    let mut triangles = trimesh::without_degenerate(&positions, &triangles);
+    let mut joint_weights = l.model.weights.clone();
+    let mut simplified = None;
+    if let Some(target) = o.simplify_to
+        && triangles.len() > target as usize
+    {
+        let (small, kept, old_of, done) = simplify(&positions, &triangles, target as usize);
+        if joint_weights.len() == positions.len() {
+            joint_weights = old_of
+                .iter()
+                .filter_map(|v| joint_weights.get(*v as usize).cloned())
+                .collect();
+        }
+        positions = small;
+        triangles = kept;
+        simplified = Some(done);
+    }
     Placed {
         positions,
         triangles,
+        simplified,
         topology,
         oriented,
         height,
@@ -212,7 +285,7 @@ fn place(l: &Loaded, o: Orientation) -> Placed {
             .iter()
             .map(|j| (j.name.clone(), j.parent, to_avatar(j.at) - shift))
             .collect(),
-        joint_weights: l.model.weights.clone(),
+        joint_weights,
     }
 }
 
@@ -321,6 +394,7 @@ pub fn detect(l: &Loaded) -> Orientation {
         scale,
         up,
         turn_deg: 0.0,
+        simplify_to: None,
     };
     let body = place(l, o);
     let turn_deg = facing(&body.positions, body.height)
@@ -701,7 +775,15 @@ pub struct Report {
     pub file: String,
     /// No item is an error: the body can be draped.
     pub ready: bool,
+    /// Triangles of the body used (after any simplification).
     pub triangles: usize,
+    /// Triangles of the file, before the simplification (the same when
+    /// the body is not simplified).
+    pub original_triangles: usize,
+    /// How far the simplified surface lies from the file's vertices
+    /// (mm); absent when the body is not simplified.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub deviation_mm: Option<f64>,
     pub vertices: usize,
     pub height_m: f64,
     pub scale: f64,
@@ -725,6 +807,11 @@ impl Report {
 
 /// More triangles than this make a body slow (warning).
 const HEAVY: usize = 300_000;
+/// A simplified body deviating more than this from the file warns (mm).
+const DEVIATION_WARN_MM: f64 = 2.0;
+/// A simplification ending with more than this times its target
+/// triangles warns.
+const SHORT_OF_TARGET: f64 = 1.05;
 /// Fewer than this make it coarse (warning).
 const COARSE: usize = 2_000;
 /// Heights a body is checked against (m).
@@ -791,6 +878,8 @@ fn check_now(mesh: &AvatarMesh) -> Report {
         file: mesh.file.clone(),
         ready: true,
         triangles: 0,
+        original_triangles: 0,
+        deviation_mm: None,
         vertices: 0,
         height_m: 0.0,
         scale: mesh.scale,
@@ -813,9 +902,40 @@ fn check_now(mesh: &AvatarMesh) -> Report {
     let items = &mut report.items;
     let t = p.topology;
     report.triangles = p.triangles.len();
+    report.original_triangles = p.simplified.map_or(p.triangles.len(), |s| s.from);
+    report.deviation_mm = p.simplified.map(|s| s.deviation_mm);
     report.vertices = p.positions.len();
     report.height_m = (f64::from(p.height) * 1000.0).round() / 1000.0;
     report.skeleton = p.skeleton;
+    if let (Some(done), Some(target)) = (p.simplified, mesh.simplify_to) {
+        items.push(item(
+            "mesh.simplified",
+            Info,
+            &[
+                ("from", json!(done.from)),
+                ("to", json!(p.triangles.len())),
+                ("deviation_mm", json!(done.deviation_mm)),
+            ],
+        ));
+        if done.deviation_mm > DEVIATION_WARN_MM {
+            items.push(item(
+                "mesh.simplify_deviation",
+                Warning,
+                &[("deviation_mm", json!(done.deviation_mm))],
+            ));
+        }
+        // Boundary edges never move, so an open body can stop short.
+        if p.triangles.len() as f64 > SHORT_OF_TARGET * f64::from(target) {
+            items.push(item(
+                "mesh.simplify_short",
+                Warning,
+                &[
+                    ("target", json!(target)),
+                    ("triangles", json!(p.triangles.len())),
+                ],
+            ));
+        }
+    }
     if p.triangles.len() > HEAVY {
         items.push(item(
             "mesh.heavy",

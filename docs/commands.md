@@ -572,6 +572,15 @@ Drape on a body read from a file in the project folder (run `avatar.import`, whi
         "null"
       ]
     },
+    "simplify_to": {
+      "description": "Simplify the body to about this many triangles before the\ndistance field, the skin and the views are built (the file is\nkept as it is); omitted: the body as the file has it.",
+      "format": "uint32",
+      "minimum": 0,
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
     "turn_deg": {
       "description": "Turn about the vertical (degrees) so the body faces +Z; detected\nwhen omitted.",
       "format": "double",
@@ -658,6 +667,35 @@ Correct how the imported body's file is read: its units (scale, metres per unit)
     }
   },
   "title": "AvatarOrient",
+  "type": "object"
+}
+```
+
+</details>
+
+### `avatar.simplify`
+
+Simplify the imported body to about `to` triangles (quadric edge collapses: boundary edges stay, no hole appears, a closed body stays closed) before its distance field, skin and views are built, or give no `to` to use it as the file has it. The file is never changed. The arrangement points are guessed again and the measurements taken again; avatar.check says the triangles before and after and the largest deviation (mm).
+
+<details><summary>Parameters (JSON schema)</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Simplify the imported body, or use it as the file has it.",
+  "properties": {
+    "to": {
+      "description": "Triangles to simplify to (500 to 2 000 000); omitted: use the body\nas the file has it.",
+      "format": "uint32",
+      "minimum": 0,
+      "type": [
+        "integer",
+        "null"
+      ]
+    }
+  },
+  "title": "AvatarSimplify",
   "type": "object"
 }
 ```
@@ -8755,7 +8793,7 @@ The body (for avatar.set) of a size of a built-in chart, shaped by a `silhouette
 
 ### `avatar.check`
 
-Check the imported body before draping: `ready` (no error), triangle and vertex counts, height, units/up axis/turn used, whether the file has a skeleton, `items` (each a stable `code`, a `severity` error/warning/info and `args`: file.unavailable, mesh.open, mesh.non_manifold, mesh.pieces, mesh.heavy, mesh.coarse, mesh.reoriented, mesh.inside_out, mesh.degenerate, scale.height, orientation.up, orientation.facing, points.outside, points.side, measurements.clamped, motion.rig with `source` file or points: what places the skeleton the body moves with) and the arrangement points with their distance to the surface (mm, negative inside). Fails when the avatar has no imported body.
+Check the imported body before draping: `ready` (no error), triangle counts (`triangles` used, `original_triangles` in the file, and when simplified `deviation_mm`: the farthest a vertex of the file lies from the simplified surface) and vertex count, height, units/up axis/turn used, whether the file has a skeleton, `items` (each a stable `code`, a `severity` error/warning/info and `args`: file.unavailable, mesh.open, mesh.non_manifold, mesh.pieces, mesh.heavy, mesh.coarse, mesh.simplified, mesh.simplify_deviation (above 2 mm), mesh.simplify_short (the target could not be reached: open boundaries stay), mesh.reoriented, mesh.inside_out, mesh.degenerate, scale.height, orientation.up, orientation.facing, points.outside, points.side, measurements.clamped, motion.rig with `source` file or points: what places the skeleton the body moves with) and the arrangement points with their distance to the surface (mm, negative inside). Fails when the avatar has no imported body.
 
 <details><summary>Parameters (JSON schema)</summary>
 
@@ -9880,7 +9918,7 @@ Read a Seamly2D or Valentina measurement file inside the project folder (.vit, .
 
 ### `avatar.import`
 
-Drape on a body imported from an OBJ, glTF, GLB, PLY or STL file inside the project folder (a scan, a game character; you own its licence). Units, up axis and facing are detected unless given (correct them with avatar.orient); the arrangement points are guessed (move them with avatar.set_point) and the measurements taken on the body. One undo step (`avatar.import_mesh`). Returns the measurements and the check (as avatar.check). Imported bodies move with the motions.
+Drape on a body imported from an OBJ, glTF, GLB, PLY or STL file inside the project folder (a scan, a game character; you own its licence). Units, up axis and facing are detected unless given (correct them with avatar.orient); `simplify_to` reduces a dense scan to about that many triangles before the distance field and skin are built (the file in the project is kept untouched; change it later with avatar.simplify); the arrangement points are guessed (move them with avatar.set_point) and the measurements taken on the body. One undo step (`avatar.import_mesh`). Returns the measurements and the check (as avatar.check). Imported bodies move with the motions.
 
 <details><summary>Parameters (JSON schema)</summary>
 
@@ -9913,6 +9951,15 @@ Drape on a body imported from an OBJ, glTF, GLB, PLY or STL file inside the proj
       "format": "double",
       "type": [
         "number",
+        "null"
+      ]
+    },
+    "simplify_to": {
+      "description": "Simplify the body to about this many triangles before use (the\nfile is kept as it is); omitted: as the file has it.",
+      "format": "uint32",
+      "minimum": 0,
+      "type": [
+        "integer",
         "null"
       ]
     },

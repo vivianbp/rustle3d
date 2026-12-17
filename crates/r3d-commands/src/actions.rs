@@ -343,10 +343,14 @@ pub struct AvatarImport {
     /// when omitted.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub turn_deg: Option<f64>,
+    /// Simplify the body to about this many triangles before use (the
+    /// file is kept as it is); omitted: as the file has it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub simplify_to: Option<u32>,
 }
 
 impl Described for AvatarImport {
-    const SUMMARY: &'static str = "Drape on a body imported from an OBJ, glTF, GLB, PLY or STL file inside the project folder (a scan, a game character; you own its licence). Units, up axis and facing are detected unless given (correct them with avatar.orient); the arrangement points are guessed (move them with avatar.set_point) and the measurements taken on the body. One undo step (`avatar.import_mesh`). Returns the measurements and the check (as avatar.check). Imported bodies move with the motions.";
+    const SUMMARY: &'static str = "Drape on a body imported from an OBJ, glTF, GLB, PLY or STL file inside the project folder (a scan, a game character; you own its licence). Units, up axis and facing are detected unless given (correct them with avatar.orient); `simplify_to` reduces a dense scan to about that many triangles before the distance field and skin are built (the file in the project is kept untouched; change it later with avatar.simplify); the arrangement points are guessed (move them with avatar.set_point) and the measurements taken on the body. One undo step (`avatar.import_mesh`). Returns the measurements and the check (as avatar.check). Imported bodies move with the motions.";
 }
 
 impl ActionSpec for AvatarImport {
@@ -361,6 +365,7 @@ impl ActionSpec for AvatarImport {
             scale: self.scale,
             up: self.up,
             turn_deg: self.turn_deg,
+            simplify_to: self.simplify_to,
         });
         ws.session_mut().execute(&cmd)?;
         let avatar = ws.session().project().avatar();

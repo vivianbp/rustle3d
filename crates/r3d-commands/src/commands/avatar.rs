@@ -318,7 +318,23 @@ fn orientation(
         scale: scale.unwrap_or(base.scale),
         up: up.unwrap_or(base.up),
         turn_deg: turn_deg.unwrap_or(base.turn_deg),
+        simplify_to: base.simplify_to,
     })
+}
+
+/// Triangle counts a body may be simplified to.
+const SIMPLIFY_RANGE: (u32, u32) = (500, 2_000_000);
+
+fn simplify_target(to: Option<u32>) -> Result<Option<u32>, CommandError> {
+    match to {
+        Some(n) if !(SIMPLIFY_RANGE.0..=SIMPLIFY_RANGE.1).contains(&n) => {
+            Err(CommandError::invalid(
+                "simplify_to",
+                Invalid::Range(f64::from(SIMPLIFY_RANGE.0), f64::from(SIMPLIFY_RANGE.1)),
+            ))
+        }
+        other => Ok(other),
+    }
 }
 
 /// Set the avatar to `mesh`, guessing its points and measuring it.
@@ -372,6 +388,11 @@ pub struct AvatarImportMesh {
     /// when omitted.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub turn_deg: Option<f64>,
+    /// Simplify the body to about this many triangles before the
+    /// distance field, the skin and the views are built (the file is
+    /// kept as it is); omitted: the body as the file has it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub simplify_to: Option<u32>,
 }
 
 impl Described for AvatarImportMesh {
@@ -393,6 +414,7 @@ impl CommandSpec for AvatarImportMesh {
             self.up,
             self.turn_deg,
         )?;
+        let simplify_to = simplify_target(self.simplify_to)?;
         use_mesh(
             tx,
             AvatarMesh {
@@ -401,6 +423,7 @@ impl CommandSpec for AvatarImportMesh {
                 scale: o.scale,
                 up: o.up,
                 turn_deg: o.turn_deg,
+                simplify_to,
                 points: Default::default(),
             },
         )?;
@@ -451,6 +474,39 @@ impl CommandSpec for AvatarOrient {
 
     fn merge_key(&self) -> Option<String> {
         Some("avatar.orient".into())
+    }
+}
+
+/// Simplify the imported body, or use it as the file has it.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct AvatarSimplify {
+    /// Triangles to simplify to (500 to 2 000 000); omitted: use the body
+    /// as the file has it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub to: Option<u32>,
+}
+
+impl Described for AvatarSimplify {
+    const SUMMARY: &'static str = "Simplify the imported body to about `to` triangles (quadric edge collapses: boundary edges stay, no hole appears, a closed body stays closed) before its distance field, skin and views are built, or give no `to` to use it as the file has it. The file is never changed. The arrangement points are guessed again and the measurements taken again; avatar.check says the triangles before and after and the largest deviation (mm).";
+}
+
+impl CommandSpec for AvatarSimplify {
+    fn apply(&self, tx: &mut Transaction<'_>) -> Result<CommandOutput, CommandError> {
+        let simplify_to = simplify_target(self.to)?;
+        let (_, mesh) = imported(tx)?;
+        use_mesh(
+            tx,
+            AvatarMesh {
+                simplify_to,
+                ..mesh
+            },
+        )?;
+        Ok(CommandOutput::default())
+    }
+
+    fn merge_key(&self) -> Option<String> {
+        Some("avatar.simplify".into())
     }
 }
 

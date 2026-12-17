@@ -334,6 +334,8 @@ fn sample() -> Project {
             scale: 0.01,
             up: UpAxis::Z,
             turn_deg: 180.0,
+            // Simplified (v40).
+            simplify_to: Some(20_000),
             points: [
                 (BodyPoint::Waist, [0.0, 1050.0, 10.0]),
                 (BodyPoint::LeftElbow, [230.0, 1080.0, -20.0]),

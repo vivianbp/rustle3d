@@ -282,13 +282,12 @@ fn import_shift(positions: &[Vec3]) -> Vec3 {
     Vec3::new((lo.x + hi.x) / 2.0, lo.y, (zlo + zhi) / 2.0)
 }
 
-#[test]
-fn a_body_with_a_skeleton_of_its_own_walks_with_it() {
+/// A game character as a GLB: the built-in body with our bones under
+/// another rig's names, its shoulder twist bones unknown to us.
+fn character() -> (Vec<u8>, Form) {
     use r3d_io::game::{GameMesh, GameScene, Joint, to_glb};
     let built_in = Form::of_body(&women_m(), &Default::default(), Default::default()).unwrap();
     let rig = built_in.rig().unwrap();
-    // A game character: our bones under another rig's names, its
-    // shoulder twist bones unknown to us.
     let name = |ours: &str| -> String {
         let trunk = [
             ("pelvis", "Hips"),
@@ -349,8 +348,14 @@ fn a_body_with_a_skeleton_of_its_own_walks_with_it() {
         clips: Vec::new(),
         extras: Value::Null,
     };
+    (to_glb(&scene), built_in)
+}
+
+#[test]
+fn a_body_with_a_skeleton_of_its_own_walks_with_it() {
+    let (glb, built_in) = character();
     let (_tmp, mut ws) = workspace();
-    let file = write(&ws, "character.glb", &to_glb(&scene));
+    let file = write(&ws, "character.glb", &glb);
     let out = run(&mut ws, json!({"type": "avatar.import", "path": file}));
     assert_eq!(out["check"]["skeleton"], true);
     let rig_item = out["check"]["items"]
@@ -639,4 +644,102 @@ fn a_missing_file_is_reported_after_reopening() {
     let report = r3d_commands::bodies::check(&other);
     assert!(!report.ready);
     assert_eq!(report.items[0].code, "file.unavailable");
+}
+
+#[test]
+fn a_dense_body_is_simplified_before_use_and_the_file_is_kept() {
+    let (positions, triangles) = builtin();
+    let (_tmp, mut ws) = workspace();
+    let bytes = obj(&positions, &triangles, |p| p).into_bytes();
+    let file = write(&ws, "dense.obj", &bytes);
+    let before = run(&mut ws, json!({"type": "avatar.import", "path": file}));
+    let full = before["check"]["triangles"].as_u64().unwrap();
+    assert_eq!(before["check"]["original_triangles"], full);
+    assert!(before["check"].get("deviation_mm").is_none());
+
+    let target = 5_000;
+    let out = run(
+        &mut ws,
+        json!({"type": "avatar.import", "path": file, "simplify_to": target}),
+    );
+    let check = &out["check"];
+    eprintln!("{}", serde_json::to_string_pretty(check).unwrap());
+    assert_eq!(check["ready"], true);
+    assert_eq!(check["original_triangles"], full);
+    let used = check["triangles"].as_u64().unwrap();
+    assert!(used <= target && used > target * 9 / 10, "{used}");
+    let deviation = check["deviation_mm"].as_f64().unwrap();
+    assert!(deviation > 0.0 && deviation < 8.0, "{deviation} mm");
+    let items = codes(check);
+    // Beyond 2 mm the check warns.
+    assert_eq!(
+        items.contains(&"mesh.simplify_deviation".to_owned()),
+        deviation > 2.0
+    );
+    assert!(items.contains(&"mesh.simplified".to_owned()), "{items:?}");
+    // A closed body stays closed: no hole appears.
+    assert!(!items.contains(&"mesh.open".to_owned()), "{items:?}");
+    // The file in the project is the one given.
+    assert_eq!(std::fs::read(ws.dir().join(&file)).unwrap(), bytes);
+    // It measures the same within a centimetre, and drapes.
+    let heights = [
+        before["body"]["height_cm"].as_f64(),
+        out["body"]["height_cm"].as_f64(),
+    ];
+    assert!(
+        (heights[0].unwrap() - heights[1].unwrap()).abs() < 1.0,
+        "{heights:?}"
+    );
+    let form = imported_form(&ws);
+    assert_eq!(form.triangles.len() as u64, used);
+    assert!(form.rig().is_some());
+
+    // Undone, the body is as the file has it; simplified again by command.
+    run(&mut ws, json!({"type": "avatar.simplify"}));
+    let plain = run(&mut ws, json!({"type": "avatar.check"}));
+    assert_eq!(plain["triangles"], plain["original_triangles"]);
+    run(&mut ws, json!({"type": "avatar.simplify", "to": 8_000}));
+    let again = run(&mut ws, json!({"type": "avatar.check"}));
+    assert!(again["triangles"].as_u64().unwrap() <= 8_000);
+    // A target out of range is refused.
+    let refused =
+        ws.run_step(&Step::from_value(json!({"type": "avatar.simplify", "to": 10})).unwrap());
+    assert!(refused.is_err());
+}
+
+#[test]
+fn a_simplified_body_keeps_its_own_skeleton_and_skin() {
+    let (glb, built_in) = character();
+    let (_tmp, mut ws) = workspace();
+    let file = write(&ws, "character.glb", &glb);
+    let out = run(
+        &mut ws,
+        json!({"type": "avatar.import", "path": file, "simplify_to": 6_000}),
+    );
+    let check = &out["check"];
+    assert!(check["triangles"].as_u64().unwrap() <= 6_000);
+    let source = check["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|i| i["code"] == "motion.rig")
+        .unwrap()["args"]["source"]
+        .clone();
+    assert_eq!(source, "file");
+    // The simplified body walks as the built-in one does, point by point
+    // within the simplification's reach (its vertices are the file's).
+    let form = imported_form(&ws);
+    let t = 3.3;
+    let walk = walking(&form, t);
+    assert_eq!(walk.len(), form.positions.len());
+    let (lo, _) = built_in
+        .positions
+        .iter()
+        .fold((Vec3::MAX, Vec3::MIN), |(lo, hi), p| {
+            (lo.min(*p), hi.max(*p))
+        });
+    assert!(
+        walk.iter()
+            .all(|p| p.is_finite() && p.y > -0.1 && p.y < 2.2 - lo.y)
+    );
 }

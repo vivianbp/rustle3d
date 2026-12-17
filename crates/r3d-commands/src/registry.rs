@@ -143,6 +143,7 @@ command_registry! {
     "avatar.remove" => AvatarRemove,
     "avatar.import_mesh" => AvatarImportMesh,
     "avatar.orient" => AvatarOrient,
+    "avatar.simplify" => AvatarSimplify,
     "avatar.set_point" => AvatarSetPoint,
     "avatar.guess_points" => AvatarGuessPoints,
     "avatar.remove_mesh" => AvatarRemoveMesh,

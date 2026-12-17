@@ -178,6 +178,10 @@ enum AvatarCmd {
         /// Turn about the vertical (degrees) so the body faces +Z.
         #[arg(long, allow_negative_numbers = true)]
         turn: Option<f64>,
+        /// Simplify the body to about this many triangles before use (the
+        /// copy in `avatars/` is the file as given).
+        #[arg(long)]
+        simplify_to: Option<u32>,
     },
     /// Check the imported body before draping: holes, scale, orientation,
     /// arrangement points.
@@ -950,6 +954,7 @@ fn cmd_avatar(cmd: AvatarCmd) -> Result<(), Failure> {
             scale,
             up,
             turn,
+            simplify_to,
         } => {
             let mut ws = Workspace::open(&project)?;
             let path = ws.adopt_body(&file)?;
@@ -962,6 +967,9 @@ fn cmd_avatar(cmd: AvatarCmd) -> Result<(), Failure> {
             }
             if let Some(t) = turn {
                 step["turn_deg"] = json!(t);
+            }
+            if let Some(n) = simplify_to {
+                step["simplify_to"] = json!(n);
             }
             let result = ws.run_step(&Step::from_value(step)?)?;
             ws.save()?;
