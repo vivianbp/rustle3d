@@ -1099,6 +1099,15 @@ impl Engine {
             } else {
                 animation.take().and_then(Animation::restarted)
             };
+            // No motion chosen (or a pose from before the document's changed):
+            // the avatar stands in the document's pose, if it has one.
+            if animation
+                .as_ref()
+                .is_none_or(|a| matches!(a.motion, Motion::Posed(_)))
+            {
+                *animation = drape::pose_animation(&project)
+                    .map(|a| Animation::starting(a.motion, if carry { now.time } else { 0.0 }));
+            }
             if let (Some(f), Some(a)) = (form.as_deref(), animation.as_ref()) {
                 drape.scene.motion = f.body_motion(a);
             }

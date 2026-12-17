@@ -251,6 +251,7 @@ impl Project {
                 || sizes.iter().any(|v| !(v.is_finite() && *v > 0.0))
                 || b.age_years.is_some_and(|a| !(young..=old).contains(&a))
                 || a.mesh.as_ref().is_some_and(|m| !m.valid())
+                || !a.pose.valid()
             {
                 return Err(E::BadAvatar);
             }

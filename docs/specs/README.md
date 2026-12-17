@@ -72,3 +72,4 @@ descriptions, public papers, open standards, general garment-making knowledge.
 | 60 | [Show or hide a garment in the 3D view](60-hide-garment-3d.md) | M70 |
 | 61 | [The body's appearance on a side of its own](61-body-appearance.md) | M71 |
 | 62 | [Several faces for the avatar](62-faces.md) | M72 |
+| 63 | [A static pose for the avatar](63-avatar-pose.md) | pose |

@@ -592,6 +592,7 @@ mod tests {
             hair: crate::Hair::default(),
             underwear: crate::Underwear::default(),
             face: crate::Face::default(),
+            pose: Default::default(),
         }
     }
 

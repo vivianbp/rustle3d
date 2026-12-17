@@ -14,6 +14,7 @@
 //! - [`presets`]: built-in sizes and the user's own presets.
 //! - [`skeleton`]: the body's bones, poses and skinning.
 //! - [`motion`]: walking, turning, raising the arms, captured motions.
+//! - [`posing`]: the document's joint angles as a skeleton pose.
 //! - [`bvh`], [`captured`]: motions captured on real people, from BVH
 //!   files, played by our skeleton.
 //! - [`rig`]: our skeleton on an imported body.
@@ -33,6 +34,7 @@ pub mod model;
 pub mod motion;
 pub mod motion_library;
 pub mod pack;
+pub mod posing;
 pub mod presets;
 pub mod rig;
 pub mod skeleton;

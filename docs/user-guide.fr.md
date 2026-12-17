@@ -3,7 +3,7 @@ Traduction française de user-guide.md (la source fait foi), publiée sur
 app.rustle3d.com. Elle suit le guide anglais dans le même commit ; après
 l'avoir mise à jour : ./scripts/guide-hash.sh --write (check.sh échoue tant
 que source-sha256 n'est pas le hash du guide anglais).
-source-sha256: 87e1d08a6a7c86cb
+source-sha256: c7f420441923f177
 -->
 
 # Guide d’utilisation de Rustle3D
@@ -222,6 +222,26 @@ tailles ; le sélecteur **cm | in** affiche les mesures en centimètres ou
 en pouces. L’avatar prend vos mesures au centimètre près, jusqu’au 54 femme ou au
 60 homme ; au-delà, ses bras toucheraient son corps, et il reste plus petit
 que demandé (un 56 femme d’environ 5 cm).
+
+### Mettre l'avatar en pose
+L'avatar peut se tenir dans une pose au lieu de la pose de repos : un
+genou plié à fond, une jambe levée, le dos penché, les bras baissés. La
+pose est enregistrée avec le projet. Il n'y a pas encore de panneau pour
+elle : un agent IA ou un script la règle avec `avatar.set_pose` (angles
+des articulations en radians, ou une pose prête : `standing`,
+`arms_down`, `knee_bent_left`, `knee_bent_right`, `sitting`) et remet le
+corps au repos avec `avatar.reset_pose`. Un angle au-delà de ce qu'un
+corps peut faire est refusé, avec sa plage.
+
+Le vêtement est placé et coupé sur le corps debout comme toujours ;
+quand vous le drapez, il se ferme d'abord sur le corps debout, puis
+l'avatar prend la pose en deux secondes et le tissu suit les membres.
+Laissez le drapé tourner quelques secondes de plus pour qu'il se pose.
+La vue 3D, les photos et les exports montrent le corps en pose. Un
+mouvement (Marche…) choisi pour un drapé part du corps debout, pas de la
+pose. Un corps importé prend la pose avec son squelette, comme quand il
+bouge. La pose assise ne dessine pas de chaise : le tissu sous l'assise
+tombe comme il le ferait dans le vide.
 
 ### Les enfants
 Choisissez **Enfant** en haut du panneau Corps et saisissez l’**Âge** de

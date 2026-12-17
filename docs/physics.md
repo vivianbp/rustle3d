@@ -1143,6 +1143,17 @@ rest pose's field is queried through the skinning (our own scheme,
   skin by less than 3 mm with their seams closed (`r3d-commands`
   `tests/motion.rs`, `r3d-sim-gpu` `a_dress_walks_on_the_gpu`).
 
+- **Static pose (spec 63).** A pose stored in the document is played as
+  a motion (`Motion::Posed`): the garment is meshed and wrapped on the
+  rest body, closes on it for 1.5 s, then the body goes from rest to
+  the pose over 2 s and holds it (a one-sample cycle), through the same
+  moving-body path. A fully bent knee does not start inside the body for
+  that reason. Known limit: the cloth over the front of a knee bent to
+  2.4 rad must stretch far beyond what tight jersey gives, and the shin's
+  cloth bunches up toward the ankle (tests: a knee at 1.2 rad drapes
+  without any cloth through itself; at 2.4 rad it stays finite, outside
+  the body, sewn). A slower approach (4 s) did not help.
+
 ### Starting positions
 
 Placed panels start wrapped around the body's vertical axis

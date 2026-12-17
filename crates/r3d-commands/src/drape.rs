@@ -24,7 +24,7 @@ use std::time::Instant;
 use glam::{Vec2, Vec3};
 use r3d_avatar::captured::CapturedMotion;
 use r3d_avatar::fit::{add_face, fitted_body, fitted_body_with_face, fitted_positions};
-use r3d_avatar::motion::{EASE_IN_S, Motion, ease};
+use r3d_avatar::motion::{Motion, ease};
 use r3d_avatar::pack::Influences;
 use r3d_avatar::skeleton::{Pose, Skeleton, skin};
 use r3d_core::seam::{Span, Track};
@@ -263,12 +263,21 @@ impl Rig {
     /// A motion's `pose` `since` seconds after it started. Motions grow
     /// from the rest pose; a body standing otherwise comes from its
     /// stance over the same time.
-    fn started(&self, pose: Pose, since: f32) -> Pose {
+    fn started(&self, pose: Pose, since: f32, ease_in: f32) -> Pose {
         match &self.bound {
             None => pose,
-            Some(b) => b.pose.towards(&pose, ease(since / EASE_IN_S)),
+            Some(b) => b.pose.towards(&pose, ease(since / ease_in)),
         }
     }
+}
+
+/// The avatar's static pose from the document (spec 63) as a motion that
+/// starts after [`MOTION_START_S`] of draping, so the cloth closes on the
+/// rest body first and then follows the limbs into the pose; `None` at
+/// rest.
+pub fn pose_animation(project: &Project) -> Option<Animation> {
+    let pose = &project.avatar()?.pose;
+    (!pose.is_empty()).then(|| Animation::starting(Motion::Posed(pose.clone()), 0.0))
 }
 
 /// The solver gets a motion sampled this many times a second.
@@ -953,8 +962,9 @@ impl Form {
     pub fn transforms(&self, animation: &Animation, time: f32) -> Option<Vec<Rigid>> {
         let rig = self.rig.as_ref()?;
         let since = |t: f32| (t - animation.start).max(0.0);
-        let playing =
-            |motion: &Motion, since: f32| rig.started(motion.pose(&rig.skeleton, since), since);
+        let playing = |motion: &Motion, since: f32| {
+            rig.started(motion.pose(&rig.skeleton, since), since, motion.ease_in_s())
+        };
         let mut pose = match animation.stop {
             Some(stop) if time >= stop => match &animation.then {
                 Some(next) if time >= stop + STOP_S => playing(next, time - stop - STOP_S),
@@ -990,15 +1000,18 @@ impl Form {
             // Back to rest, then the next motion.
             (Some(stop), Some(next)) => (
                 stop,
-                frames(stop, STOP_S + EASE_IN_S)?,
-                frames(stop + STOP_S + EASE_IN_S, next.period())?,
+                frames(stop, STOP_S + next.ease_in_s())?,
+                frames(stop + STOP_S + next.ease_in_s(), next.period())?,
             ),
             // Back to rest, then still (the last sample holds).
             (Some(stop), None) => (stop, frames(stop, STOP_S + 1.0 / MOTION_FPS)?, Vec::new()),
             (None, _) => (
                 animation.start,
-                frames(animation.start, EASE_IN_S)?,
-                frames(animation.start + EASE_IN_S, animation.motion.period())?,
+                frames(animation.start, animation.motion.ease_in_s())?,
+                frames(
+                    animation.start + animation.motion.ease_in_s(),
+                    animation.motion.period(),
+                )?,
             ),
         };
         Some(BodyMotion {
@@ -4016,7 +4029,8 @@ pub fn simulate(
     }
     let animation = motion
         .filter(|_| form.is_some())
-        .map(|m| Animation::starting(m, 0.0));
+        .map(|m| Animation::starting(m, 0.0))
+        .or_else(|| pose_animation(project).filter(|_| form.is_some()));
     if let (Some(f), Some(a)) = (&form, &animation) {
         drape.scene.motion = f.body_motion(a);
     }
@@ -4215,7 +4229,9 @@ pub fn load_cache(dir: &Path, project: &Project, particles: usize) -> Option<Cac
         .collect();
     Some(Cached {
         positions,
-        animation: motion.map(|m| Animation::starting(m, 0.0)),
+        animation: motion
+            .map(|m| Animation::starting(m, 0.0))
+            .or_else(|| pose_animation(project)),
         time,
     })
 }
@@ -4247,7 +4263,11 @@ impl Latest {
         let cached = load_cache(dir, project, start.len());
         let body = form.as_ref().map(|f| match &cached {
             Some(c) => f.posed(c.animation.as_ref(), c.time),
-            None => f.positions.clone(),
+            // Not simulated: a posed avatar still shows posed.
+            None => match pose_animation(project) {
+                Some(a) => f.posed(Some(&a), a.start + a.motion.ease_in_s()),
+                None => f.positions.clone(),
+            },
         });
         let simulated = cached.is_some();
         let (animation, time) = cached
