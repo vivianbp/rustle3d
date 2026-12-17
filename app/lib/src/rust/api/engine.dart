@@ -74,6 +74,12 @@ abstract class Engine implements RustOpaqueInterface {
   /// endpoint into `library_dir`; or stop, disconnecting any agent.
   void allowAgents({required String libraryDir, required bool allow});
 
+  /// The document's pose was set (`avatar.set_pose`, `avatar.reset_pose`):
+  /// end any preview, let the pose replace a motion, start the drape
+  /// again from the rest body and run it, so the body eases into the
+  /// pose with the cloth following.
+  Future<SimStatus> applyPose();
+
   /// Attach a view rendering into a UI texture (`surface`: platform handle
   /// from the UI side, an `IOSurfaceRef` pointer on macOS, a shared NT
   /// handle on Windows, a pointer to the runner's dma-buf descriptor on
@@ -366,6 +372,13 @@ abstract class Engine implements RustOpaqueInterface {
     required double y,
     required Gesture gesture,
   });
+
+  /// Try a pose in the 3D view without touching the document: `angles`
+  /// is a JSON object of joint angles in radians by name (as
+  /// `avatar.set_pose` takes; each is held to its range), drawn on the
+  /// body at once. `None` ends the preview. Used while a slider is
+  /// dragged; releasing it sends the real command.
+  void previewPose({String? angles});
 
   /// One repeat of a print as PNG, for the inspector: the built-in
   /// `builtin` (`stripes`, `gingham`, `dots`, `twill`) in `garment`'s

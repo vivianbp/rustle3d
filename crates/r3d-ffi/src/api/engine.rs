@@ -36,8 +36,8 @@ use crate::photo::{Look, OpenScene, PhotoJob, SCENE_SAMPLES, Subject};
 use crate::sim::SimThread;
 use r3d_core::seam::Track;
 use r3d_core::{
-    BodyPoint, EdgeId, Fabric, GarmentId, GuideId, InternalLineId, Localizable, Message, NotchId,
-    PanelId, PointId, SeamSide,
+    AvatarPose, BodyPoint, EdgeId, Fabric, GarmentId, GuideId, InternalLineId, Localizable,
+    Message, NotchId, PanelId, PointId, SeamSide,
 };
 use r3d_render::avatar::Appearance;
 use r3d_render::board::BoardView;
@@ -744,6 +744,9 @@ pub struct Engine {
     draped_on: Mutex<Option<FormKey>>,
     /// How the avatar moves while the garment drapes, if it does.
     animation: Mutex<Option<Animation>>,
+    /// A pose being tried in the 3D view (a slider being dragged): drawn
+    /// on the body, in no document. See [`Engine::preview_pose`].
+    pose_preview: Mutex<Option<AvatarPose>>,
     /// Simulate on the CPU only: asked for (`R3D_SOLVER=cpu`), or the
     /// GPU solver failed in this session.
     cpu_only: AtomicBool,
@@ -902,6 +905,7 @@ impl Engine {
             hidden: Mutex::new(BTreeSet::new()),
             draped_on: Mutex::new(None),
             animation: Mutex::new(None),
+            pose_preview: Mutex::new(None),
             show_sizes: AtomicBool::new(true),
             cpu_only: AtomicBool::new(
                 std::env::var("R3D_SOLVER").is_ok_and(|v| v.eq_ignore_ascii_case("cpu")),
@@ -1314,6 +1318,46 @@ impl Engine {
             *animation = Animation::switch(animation.take(), to, time);
         }
         self.long("drape.prepare", |_| self.rebuild(true))?;
+        self.run_simulation(true)
+    }
+
+    /// Try a pose in the 3D view without touching the document: `angles`
+    /// is a JSON object of joint angles in radians by name (as
+    /// `avatar.set_pose` takes; each is held to its range), drawn on the
+    /// body at once. `None` ends the preview. Used while a slider is
+    /// dragged; releasing it sends the real command.
+    #[frb(sync)]
+    pub fn preview_pose(&self, angles: Option<String>) -> Result<(), ApiError> {
+        let pose = match angles {
+            None => None,
+            Some(json) => {
+                let given: std::collections::BTreeMap<r3d_core::PoseAngle, f64> =
+                    serde_json::from_str(&json).map_err(|e| {
+                        ApiError::new("malformed", format!("malformed pose angles: {e}"))
+                    })?;
+                let mut pose = AvatarPose::default();
+                for (angle, radians) in given {
+                    let (lo, hi) = angle.range();
+                    if !radians.is_finite() {
+                        return Err(ApiError::new("malformed", "a pose angle is not a number"));
+                    }
+                    pose.set(angle, radians.clamp(lo, hi));
+                }
+                Some(pose)
+            }
+        };
+        *self.pose_preview.lock().map_err(|_| poisoned())? = pose;
+        Ok(())
+    }
+
+    /// The document's pose was set (`avatar.set_pose`, `avatar.reset_pose`):
+    /// end any preview, let the pose replace a motion, start the drape
+    /// again from the rest body and run it, so the body eases into the
+    /// pose with the cloth following.
+    pub fn apply_pose(&self) -> Result<SimStatus, ApiError> {
+        *self.pose_preview.lock().map_err(|_| poisoned())? = None;
+        *self.animation.lock().map_err(|_| poisoned())? = None;
+        self.long("drape.prepare", |_| self.rebuild(false))?;
         self.run_simulation(true)
     }
 
@@ -2670,20 +2714,40 @@ impl Engine {
         Ok(())
     }
 
-    /// The avatar as it is at `time` while it moves; `None` while it
-    /// stands still (the fitted mesh is drawn then).
+    /// The avatar as it is at `time` while it moves, or posed; `None`
+    /// while it stands still (the fitted mesh is drawn then). A pose being
+    /// previewed is drawn whole; so is the document's pose while no
+    /// garment is loaded (nothing to wait for), else the body grows into
+    /// it as the drape plays.
     fn moving_avatar(
         &self,
         project: &r3d_core::Project,
         time: f32,
     ) -> Result<Option<Mesh>, ApiError> {
-        let animation = self.animation.lock().map_err(|_| poisoned())?.clone();
-        let Some(animation) = animation.and_then(|a| a.settled(time)) else {
-            return Ok(None);
+        let preview = self.pose_preview.lock().map_err(|_| poisoned())?.clone();
+        let (animation, time) = match preview {
+            Some(pose) => (Animation::starting(Motion::Posed(pose), 0.0), None),
+            None => {
+                let animation = self.animation.lock().map_err(|_| poisoned())?.clone();
+                let Some(animation) = animation.and_then(|a| a.settled(time)) else {
+                    return Ok(None);
+                };
+                let loaded = self
+                    .sim
+                    .lock()
+                    .map_err(|_| poisoned())?
+                    .as_ref()
+                    .is_some_and(|t| t.latest().loaded);
+                let whole = matches!(animation.motion, Motion::Posed(_)) && !loaded;
+                (animation, (!whole).then_some(time))
+            }
         };
-        if time < animation.start {
-            return Ok(None);
-        }
+        // `None`: the pose in full.
+        let at = match time {
+            Some(t) if t < animation.start => return Ok(None),
+            Some(t) => t,
+            None => animation.start + animation.motion.ease_in_s(),
+        };
         let Some(key) = FormKey::of(project) else {
             return Ok(None);
         };
@@ -2691,7 +2755,7 @@ impl Engine {
             return Ok(None);
         };
         let mut mesh = Mesh {
-            positions: form.posed(Some(&animation), time),
+            positions: form.posed(Some(&animation), at),
             indices: form.triangles.iter().flatten().copied().collect(),
             ..Default::default()
         };
@@ -5112,6 +5176,45 @@ mod tests {
         // Standing still again: nothing chosen, the body comes back to rest.
         let status = engine.set_motion(None).unwrap();
         assert_eq!(status.motion, None);
+    }
+
+    /// A pose tried by a slider shows on the body without a document
+    /// change; the real command ends the preview and the drape follows it.
+    #[test]
+    fn a_previewed_pose_shows_on_the_body_and_applying_it_restarts_the_drape() {
+        let tmp = tempfile::tempdir().unwrap();
+        let engine = Engine::open(tmp.path().join("P.r3d").to_string_lossy().into()).unwrap();
+        engine.cpu_only.store(true, Ordering::Relaxed);
+        engine
+            .run_long(r#"{"type":"avatar.set","preset":"Women M","body":{"masculinity":0,"height_cm":168,"bust_cm":90,"waist_cm":73,"hips_cm":98}}"#.into())
+            .unwrap();
+        let project = || engine.workspace().unwrap().session().project().clone();
+        assert!(engine.moving_avatar(&project(), 0.0).unwrap().is_none());
+        engine
+            .preview_pose(Some(r#"{"knee_flex_l":2.4}"#.into()))
+            .unwrap();
+        let bent = engine.moving_avatar(&project(), 0.0).unwrap().unwrap();
+        assert!(bent.positions.iter().all(|p| p.is_finite()));
+        // Nothing was written to the document.
+        let got: serde_json::Value =
+            serde_json::from_str(&engine.run(r#"{"type":"avatar.get"}"#.into()).unwrap()).unwrap();
+        assert_eq!(got["pose"], serde_json::json!({}));
+        assert!(engine.preview_pose(Some("{\"knee\":1}".into())).is_err());
+        engine.preview_pose(None).unwrap();
+        assert!(engine.moving_avatar(&project(), 0.0).unwrap().is_none());
+        // The command sets the pose; applying it replaces a motion by the
+        // pose, and with no garment loaded the body shows it whole.
+        engine
+            .run(r#"{"type":"avatar.set_pose","preset":"knee_bent_left"}"#.into())
+            .unwrap();
+        let got: serde_json::Value =
+            serde_json::from_str(&engine.run(r#"{"type":"avatar.get"}"#.into()).unwrap()).unwrap();
+        assert_eq!(got["pose"], serde_json::json!({"knee_flex_l": 2.4}));
+        engine.set_motion(Some("walk".into())).unwrap();
+        let status = engine.apply_pose().unwrap();
+        assert_eq!(status.motion.as_deref(), Some("pose"));
+        let posed = engine.moving_avatar(&project(), 0.0).unwrap().unwrap();
+        assert_eq!(posed.positions, bent.positions);
     }
 
     /// Pattern edits carry the cloth over; another body (here new
