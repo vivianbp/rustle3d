@@ -23,6 +23,8 @@ use std::sync::Arc;
 use glam::{Quat, Vec3};
 use r3d_geom::Rigid;
 
+use r3d_core::AvatarPose;
+
 use crate::captured::CapturedMotion;
 use crate::gait;
 use crate::legs::{Leg, foot_at};
@@ -30,6 +32,10 @@ use crate::skeleton::{Pose, Skeleton};
 
 /// Time over which a motion grows from the rest pose (s).
 pub const EASE_IN_S: f32 = 1.0;
+
+/// Time over which the body goes from the rest pose into a static pose
+/// (s): slow enough for the cloth to follow a fully bent knee.
+pub const POSE_EASE_IN_S: f32 = 2.0;
 
 /// A motion of the avatar.
 #[derive(Debug, Clone, PartialEq)]
@@ -45,6 +51,9 @@ pub enum Motion {
     RaiseArms,
     /// A motion captured on a real person, from a file.
     Captured(Arc<CapturedMotion>),
+    /// Standing still in a static pose (spec 63): the body goes from the
+    /// rest pose to it over [`POSE_EASE_IN_S`] and stays.
+    Posed(AvatarPose),
 }
 
 /// How far the arms come down from the rest (A) pose to hang relaxed, and
@@ -67,6 +76,15 @@ impl Motion {
             Motion::Turn => "turn",
             Motion::RaiseArms => "raise_arms",
             Motion::Captured(m) => &m.name,
+            Motion::Posed(_) => "pose",
+        }
+    }
+
+    /// Time over which the motion grows from the rest pose (s).
+    pub fn ease_in_s(&self) -> f32 {
+        match self {
+            Motion::Posed(_) => POSE_EASE_IN_S,
+            _ => EASE_IN_S,
         }
     }
 
@@ -78,15 +96,19 @@ impl Motion {
             Motion::Turn => 6.0,
             Motion::RaiseArms => 4.0,
             Motion::Captured(m) => m.period(),
+            // One sample: the pose holds.
+            Motion::Posed(_) => 1.0 / 60.0,
         }
     }
 
     /// The pose `t` seconds after the motion started.
     pub fn pose(&self, skeleton: &Skeleton, t: f32) -> Pose {
         let t = t.max(0.0);
-        let grown = ease(t / EASE_IN_S);
-        if let Motion::Captured(m) = self {
-            return m.pose(skeleton, t).scaled(grown);
+        let grown = ease(t / self.ease_in_s());
+        match self {
+            Motion::Captured(m) => return m.pose(skeleton, t).scaled(grown),
+            Motion::Posed(angles) => return crate::posing::pose_of(skeleton, angles).scaled(grown),
+            _ => {}
         }
         let mut b = Builder {
             skeleton,
@@ -98,7 +120,7 @@ impl Motion {
             Motion::Idle => idle(&mut b, u, grown),
             Motion::Turn => turn(&mut b, u, grown),
             Motion::RaiseArms => raise_arms(&mut b, u),
-            Motion::Captured(_) => {}
+            Motion::Captured(_) | Motion::Posed(_) => {}
         }
         b.pose
     }

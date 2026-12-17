@@ -403,6 +403,95 @@ Set the avatar's face: `face` 1 (the built-in body's own) to 13, each with the s
 
 </details>
 
+### `avatar.set_pose`
+
+Pose the avatar: a `preset` (`standing`, `arms_down`, `knee_bent_left`, `knee_bent_right`, `sitting`) replacing the pose, and/or joint `angles` in radians by name set over it (or over the current pose): hip_flex_l/r (thigh forward, -0.5 to 2.2), hip_abduct_l/r (-0.5 to 0.8), hip_rotate_l/r (toes out, -0.7 to 0.7), knee_flex_l/r (0 straight to 2.4 fully bent), ankle_flex_l/r (toes up, -0.8 to 0.4), spine_bend (forward, -0.4 to 1.2), spine_side and spine_twist (to the left, -0.5 to 0.5), shoulder_raise_l/r (out to the side from the rest A pose, -0.5 to 2.4), shoulder_forward_l/r (-1 to 2.4), elbow_flex_l/r (0 to 2.5), neck_flex (forward, -0.6 to 0.7). An angle out of its range is refused. The pose is part of the document: the garment is placed and meshed on the rest body, then simulate lowers the body into the pose over two seconds and the cloth follows, and renders and exports show the posed body. A motion given to simulate plays from the rest pose instead. Works on the built-in body and on an imported one (it moves with its skeleton).
+
+<details><summary>Parameters (JSON schema)</summary>
+
+```json
+{
+  "$defs": {
+    "PosePreset": {
+      "description": "A named pose to start from.",
+      "oneOf": [
+        {
+          "const": "standing",
+          "description": "The rest pose.",
+          "type": "string"
+        },
+        {
+          "const": "arms_down",
+          "description": "Both arms lowered against the body.",
+          "type": "string"
+        },
+        {
+          "const": "knee_bent_left",
+          "description": "The left knee fully bent, the foot lifted behind.",
+          "type": "string"
+        },
+        {
+          "const": "knee_bent_right",
+          "description": "The right knee fully bent, the foot lifted behind.",
+          "type": "string"
+        },
+        {
+          "const": "sitting",
+          "description": "Thighs forward and knees bent a right angle, as on a chair (the\nchair itself is not there).",
+          "type": "string"
+        }
+      ]
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Set the avatar's static pose (spec 63).",
+  "properties": {
+    "angles": {
+      "additionalProperties": {
+        "format": "double",
+        "type": "number"
+      },
+      "description": "Joint angles in radians by name, set over the preset or the\ncurrent pose (the others stay); 0 puts a joint back to rest.",
+      "type": "object"
+    },
+    "preset": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/PosePreset"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "A named pose to start from, replacing the current pose:\n`standing` (the rest pose), `arms_down`, `knee_bent_left`,\n`knee_bent_right`, `sitting`. Left out, `angles` change the\ncurrent pose."
+    }
+  },
+  "title": "AvatarSetPose",
+  "type": "object"
+}
+```
+
+</details>
+
+### `avatar.reset_pose`
+
+Put the avatar back in the rest pose (every joint angle at zero).
+
+<details><summary>Parameters (JSON schema)</summary>
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Put the avatar back in the rest pose (spec 63).",
+  "title": "AvatarResetPose",
+  "type": "object"
+}
+```
+
+</details>
+
 ### `avatar.set_underwear`
 
 Set the avatar's underwear: a `top` (`auto`, `none`, `bra`), a `bottom` (`auto`, `none`, `briefs`, `boxers`), a `colour` (`charcoal`, `black`, `white`, `beige`, `navy`, `rose`) and whether it is `shown`; what is left out stays. `auto` follows the body: a bra and briefs for a woman or a girl of 11 or more, boxers for a man, briefs for a younger child. Painted on the built-in body in a skin tone (avatar.set_skin), in the 3D view, photos, the tech pack and the 3D exports; it changes nothing in the drape.
@@ -7196,7 +7285,7 @@ Lay every piece out on the board without overlap, in rows (tallest first), as ti
 
 ### `pattern.from_body`
 
-Cut a skintight pattern from the avatar's body itself, as it stands at rest (a posed body is cut as straight as it was made, the pattern is draped in the pose): `regions` (legs, torso, arms; all three by default) are flattened into pieces whose widths and lengths are the body's own, with a negative ease (`reduction_circumference_pct` and `reduction_length_pct`, 0 to 30, default 10 each, for a stretch fabric). Legs and torso make a front and a back piece for each side, sewn at the sides, the inseams and the centre front and back; each arm a sleeve closed at the underarm (not sewn to the trunk: the armhole is not cut yet). The pieces are placed around the body, sewn and given a fabric (jersey by default), as one garment, ready to simulate. `pattern.from_body_preview` reports their distortion. Returns the garment if one was added, then the panels and seams.
+Cut a skintight pattern from the avatar's body itself, as it stands at rest, or with `from_pose: true` as the document's pose holds it (a bent knee: the front cut longer, the back shorter, the cuts being the rest body's): `regions` (legs, torso, arms; all three by default) are flattened into pieces whose widths and lengths are the body's own, with a negative ease (`reduction_circumference_pct` and `reduction_length_pct`, 0 to 30, default 10 each, for a stretch fabric). Legs and torso make a front and a back piece for each side, sewn at the sides, the inseams and the centre front and back; each arm a sleeve closed at the underarm (not sewn to the trunk: the armhole is not cut yet). The pieces are placed around the body, sewn and given a fabric (jersey by default), as one garment, ready to simulate. `pattern.from_body_preview` reports their distortion. Returns the garment if one was added, then the panels and seams.
 
 <details><summary>Parameters (JSON schema)</summary>
 
@@ -7263,6 +7352,13 @@ Cut a skintight pattern from the avatar's body itself, as it stands at rest (a p
         }
       ],
       "description": "Fabric. Default: jersey."
+    },
+    "from_pose": {
+      "description": "Flatten the body as the document's pose holds it (a bent knee)\ninstead of straight: the front of the knee is cut longer and the\nback shorter, so the piece fits the bent limb. The cuts are the\nsame; only their lengths come from the posed body. Default false.",
+      "type": [
+        "boolean",
+        "null"
+      ]
     },
     "reduction_circumference_pct": {
       "description": "How much smaller than the body the pieces are around it, in\npercent (0 to 30), so that a stretch fabric fits tight. Default 10.",
@@ -9047,6 +9143,13 @@ What pattern.from_body would cut, without adding it: each piece's size and disto
         }
       ],
       "description": "Fabric. Default: jersey."
+    },
+    "from_pose": {
+      "description": "Flatten the body as the document's pose holds it (a bent knee)\ninstead of straight: the front of the knee is cut longer and the\nback shorter, so the piece fits the bent limb. The cuts are the\nsame; only their lengths come from the posed body. Default false.",
+      "type": [
+        "boolean",
+        "null"
+      ]
     },
     "reduction_circumference_pct": {
       "description": "How much smaller than the body the pieces are around it, in\npercent (0 to 30), so that a stretch fabric fits tight. Default 10.",

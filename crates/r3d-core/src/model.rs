@@ -499,6 +499,10 @@ pub struct Avatar {
     /// on an adult.
     #[serde(default, skip_serializing_if = "crate::Face::is_default")]
     pub face: crate::Face,
+    /// The static pose (spec 63): the joint angles the avatar stands in.
+    /// Empty: the rest pose.
+    #[serde(default, skip_serializing_if = "crate::AvatarPose::is_empty")]
+    pub pose: crate::AvatarPose,
 }
 
 impl Avatar {

@@ -1,5 +1,5 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)] // test code
-//! A pattern cut from the body (docs/specs/63).
+//! A pattern cut from the body (docs/specs/64).
 
 mod common;
 
@@ -45,7 +45,7 @@ fn every_region_flattens_without_flips_and_within_bounds() {
         let name = piece["name"].as_str().unwrap();
         assert_eq!(piece["flipped"], 0, "{name} has flipped triangles");
         let (area, stretch) = (&piece["area_ratio"], &piece["stretch"]);
-        // Bounds measured on Women M (docs/specs/63): legs and trunk p95
+        // Bounds measured on Women M (docs/specs/64): legs and trunk p95
         // stretch 1.43, worst 4.7 in the top ring; sleeves p95 1.96.
         assert!(area["p95"].as_f64().unwrap() < 2.2, "{name} {area}");
         assert!(area["min"].as_f64().unwrap() > 0.2, "{name} {area}");
@@ -167,19 +167,34 @@ fn the_bodysuit_drapes_on_the_body() {
     assert!(stats.max_seam_gap < 0.01, "seams open: {stats:?}");
 }
 
-/// The acceptance case: a knee bent to 2.4 rad, wrapped tight from the
-/// ankle to the thigh. The pattern is cut from the straight leg and
-/// draped in the pose; it needs the pose of feat/pose to be set up.
+/// A knee bent to 2.4 rad, flattened from the posed body: the front of
+/// the left leg is cut longer than at rest, nothing is turned over, the seams still match (the drape on the bent leg is run
+/// with the CLI, see docs/specs/64).
 #[test]
-#[ignore = "needs the avatar pose feature (feat/pose): set the left knee to 2.4 rad, then drape"]
-fn a_bent_knee_is_draped_from_the_straight_pattern() {
+fn a_bent_knee_is_flattened_from_the_posed_body() {
     let mut s = body();
+    let rest = preview(&mut s, json!({"regions": ["legs"]}));
     run(
         &mut s,
-        json!({"type": "pattern.from_body", "regions": ["legs"]}),
+        json!({"type": "avatar.set_pose", "angles": {"knee_flex_l": 2.4}}),
     );
-    // TODO(lead): after merging feat/pose, run its pose command here with
-    // the left knee at 2.4 rad, then check the drape as the tests above:
-    // no NaN, nothing inside the body, seams closed, strain near the body's.
-    drape(&s, 240);
+    let straight = preview(&mut s, json!({"regions": ["legs"]}));
+    assert_eq!(
+        rest["pieces"], straight["pieces"],
+        "a pose changes nothing unasked"
+    );
+    let bent = preview(&mut s, json!({"regions": ["legs"], "from_pose": true}));
+    let w = |p: &Value, n: &str| piece(p, n)["width_mm"].as_f64().unwrap();
+    let h = |p: &Value, n: &str| piece(p, n)["height_mm"].as_f64().unwrap();
+    // The bent leg's pieces are taller (the surface over the knee is longer
+    // than at rest), the straight leg's as before.
+    assert!(h(&bent, "Front left") > h(&rest, "Front left") + 20.0);
+    assert!((h(&bent, "Front right") - h(&rest, "Front right")).abs() < 20.0);
+    assert!((w(&bent, "Front right") - w(&rest, "Front right")).abs() < 1.0);
+    for pc in bent["pieces"].as_array().unwrap() {
+        assert_eq!(pc["flipped"], 0, "{}", pc["name"]);
+    }
+    for seam in bent["seams"].as_array().unwrap() {
+        assert!(seam["mismatch_mm"].as_f64().unwrap() < 1.0, "{seam}");
+    }
 }

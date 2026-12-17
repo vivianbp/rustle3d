@@ -1,5 +1,5 @@
 //! A pattern cut from the body itself: leggings, a catsuit, sleeves
-//! (docs/specs/63-pattern-from-body.md).
+//! (docs/specs/64-pattern-from-body.md).
 
 use r3d_core::{AnyId, Around, Fabric, PanelId, Project, Transaction};
 use r3d_geom::DVec2;
@@ -48,6 +48,7 @@ struct BodyCut {
     top_cm: Option<f64>,
     seam_allowance_mm: Option<f64>,
     fabric: Option<Fabric>,
+    from_pose: bool,
 }
 
 impl BodyCut {
@@ -114,10 +115,17 @@ impl BodyCut {
             crotch: parts.crotch,
         };
         let options = self.options(project)?;
+        // The body as posed when asked, at the end of its pose's ease.
+        let posed = self
+            .from_pose
+            .then(|| crate::drape::pose_animation(project))
+            .flatten()
+            .map(|a| form.posed(Some(&a), a.start + a.motion.ease_in_s()));
         skintight::from_body(
             &BodyMesh {
                 positions: &form.positions,
                 triangles: &form.triangles,
+                posed: posed.as_deref(),
             },
             &landmarks,
             &options,
@@ -177,6 +185,12 @@ pub struct PatternFromBody {
     /// Fabric. Default: jersey.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub fabric: Option<Fabric>,
+    /// Flatten the body as the document's pose holds it (a bent knee)
+    /// instead of straight: the front of the knee is cut longer and the
+    /// back shorter, so the piece fits the bent limb. The cuts are the
+    /// same; only their lengths come from the posed body. Default false.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub from_pose: Option<bool>,
 }
 
 impl PatternFromBody {
@@ -188,12 +202,13 @@ impl PatternFromBody {
             top_cm: self.top_cm,
             seam_allowance_mm: self.seam_allowance_mm,
             fabric: self.fabric,
+            from_pose: self.from_pose.unwrap_or(false),
         }
     }
 }
 
 impl Described for PatternFromBody {
-    const SUMMARY: &'static str = "Cut a skintight pattern from the avatar's body itself, as it stands at rest (a posed body is cut as straight as it was made, the pattern is draped in the pose): `regions` (legs, torso, arms; all three by default) are flattened into pieces whose widths and lengths are the body's own, with a negative ease (`reduction_circumference_pct` and `reduction_length_pct`, 0 to 30, default 10 each, for a stretch fabric). Legs and torso make a front and a back piece for each side, sewn at the sides, the inseams and the centre front and back; each arm a sleeve closed at the underarm (not sewn to the trunk: the armhole is not cut yet). The pieces are placed around the body, sewn and given a fabric (jersey by default), as one garment, ready to simulate. `pattern.from_body_preview` reports their distortion. Returns the garment if one was added, then the panels and seams.";
+    const SUMMARY: &'static str = "Cut a skintight pattern from the avatar's body itself, as it stands at rest, or with `from_pose: true` as the document's pose holds it (a bent knee: the front cut longer, the back shorter, the cuts being the rest body's): `regions` (legs, torso, arms; all three by default) are flattened into pieces whose widths and lengths are the body's own, with a negative ease (`reduction_circumference_pct` and `reduction_length_pct`, 0 to 30, default 10 each, for a stretch fabric). Legs and torso make a front and a back piece for each side, sewn at the sides, the inseams and the centre front and back; each arm a sleeve closed at the underarm (not sewn to the trunk: the armhole is not cut yet). The pieces are placed around the body, sewn and given a fabric (jersey by default), as one garment, ready to simulate. `pattern.from_body_preview` reports their distortion. Returns the garment if one was added, then the panels and seams.";
 }
 
 impl CommandSpec for PatternFromBody {
@@ -354,6 +369,12 @@ pub struct PatternFromBodyPreview {
     /// Fabric. Default: jersey.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub fabric: Option<Fabric>,
+    /// Flatten the body as the document's pose holds it (a bent knee)
+    /// instead of straight: the front of the knee is cut longer and the
+    /// back shorter, so the piece fits the bent limb. The cuts are the
+    /// same; only their lengths come from the posed body. Default false.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub from_pose: Option<bool>,
 }
 
 impl PatternFromBodyPreview {
@@ -365,6 +386,7 @@ impl PatternFromBodyPreview {
             top_cm: self.top_cm,
             seam_allowance_mm: self.seam_allowance_mm,
             fabric: self.fabric,
+            from_pose: self.from_pose.unwrap_or(false),
         }
     }
 }

@@ -1,4 +1,4 @@
-# 63 — A pattern cut from the body
+# 64 — A pattern cut from the body
 
 Provenance: the maintainer's brief for a skintight pattern from the
 avatar's surface (leggings, a catsuit, latex sleeves; 2026-12-16); the
@@ -92,12 +92,35 @@ strip, not LSCM or ARAP.
 
 ## Posed limbs
 
-The pattern is always cut from the body at rest (straight leg), as real
-leggings are, and `simulate` drapes it on whatever pose the document has.
-Nothing in the cut reads a pose. A knee bent to 2.4 rad, wrapped from the
-ankle to the thigh, is the acceptance case; it needs the pose feature
-(branch feat/pose) and is an ignored test (`a_bent_knee_is_draped_from_the_straight_pattern`)
-to wire up after it lands.
+By default the pattern is cut from the body at rest (straight leg), as
+real leggings are, and `simulate` drapes it on whatever pose the document
+has (spec 63). Nothing in the cut reads a pose.
+
+`from_pose: true` flattens the body as the document's pose holds it
+(`Form::posed` at the end of the pose's ease). The cuts (rings, side seam,
+inseam, centre lines) are still chosen on the body at rest, and each cut
+point is carried to the posed body through the same triangle edge (the
+same material point); lengths, ring widths, seam chains and distortion
+are then measured on the posed body. So the front of a bent knee comes
+out longer and the back shorter, like pre-curved leather trousers.
+Sleeves are always cut at rest.
+
+Measured with the left knee at 2.4 rad (Women M, 10 %): the left pieces
+are about 55 mm taller than at rest, the right leg's are unchanged, no
+triangle is turned over and the seams match. The back of the bent knee,
+where the thigh and calf surfaces meet, is crumpled in the skinned body:
+the back piece's worst stretch there is about 31 and its p95 stretch 2.1
+(front: p95 1.7). No dart or cut-out is made there yet.
+
+**Not solved:** the drape still starts from the cloth wrapped round the
+body at rest, and follows the pose by collisions only. At 2.4 rad the
+thigh cloth stays above the knee and the shin cloth bunches at the ankle,
+for a pattern cut from the posed body (76 self-crossings, seam gap 4.5 mm,
+max speed 2.8 m/s) as for one cut at rest (18 crossings, gap 5.9 mm). The
+next step is to start the cloth on the posed body: each flat vertex is a
+known point of the posed surface (the map of the flattening), which would
+have to be kept with the panel (a schema change) or recomputed when the
+drape starts.
 
 ## Acceptance criteria
 

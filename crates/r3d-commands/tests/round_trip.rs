@@ -62,6 +62,9 @@ fn every_command_round_trips() {
     h.round_trip(json!({"type": "avatar.set_hair", "style": "bob1", "colour": "auburn"}));
     h.round_trip(json!({"type": "avatar.set_hair", "style": "none"}));
     h.round_trip(json!({"type": "avatar.set_face", "face": 9}));
+    h.round_trip(json!({"type": "avatar.set_pose", "preset": "sitting",
+        "angles": {"neck_flex": 0.2}}));
+    h.round_trip(json!({"type": "avatar.reset_pose"}));
     h.round_trip(
         json!({"type": "avatar.set_underwear", "top": "none", "bottom": "boxers",
         "colour": "white"}),

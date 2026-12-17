@@ -10,7 +10,7 @@
 //! [`winding`] check a 3D surface (an imported body) and tell its inside
 //! from its outside; [`decimate`] simplifies a draped mesh into lighter
 //! levels of detail and [`bake`] writes its shading into textures (game
-//! exports, M15); [`skintight`] cuts a body's surface into skintight pieces (spec 63).
+//! exports, M15); [`skintight`] cuts a body's surface into skintight pieces (spec 64).
 //!
 //! Units: millimetres, `f64`. See `docs/architecture.md`.
 

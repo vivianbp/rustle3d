@@ -123,6 +123,12 @@ impl std::error::Error for SkintightError {}
 pub struct BodyMesh<'a> {
     pub positions: &'a [Vec3],
     pub triangles: &'a [[u32; 3]],
+    /// The same vertices with the body posed (a bent knee), if the pattern
+    /// is to be flattened from it: the cuts are chosen on the body at
+    /// rest, and the pieces take the lengths of the same cuts on the
+    /// posed body, so the front of a bent knee is cut longer and the back
+    /// shorter, like pre-curved leather trousers.
+    pub posed: Option<&'a [Vec3]>,
 }
 
 /// Where the body's limbs are (m): the axes the regions are cut around.
@@ -297,13 +303,15 @@ impl Plane {
 #[derive(Debug, Clone)]
 struct Loop {
     p: Vec<DVec3>,
+    /// The same points on the posed body (`p` itself without a pose).
+    w: Vec<DVec3>,
     q: Vec<DVec2>,
     /// Arc length at each point; one more entry than points.
     cum: Vec<f64>,
 }
 
 impl Loop {
-    fn new(p: Vec<DVec3>, plane: &Plane) -> Self {
+    fn new(p: Vec<DVec3>, w: Vec<DVec3>, plane: &Plane) -> Self {
         let q: Vec<DVec2> = p.iter().map(|x| plane.to2(*x)).collect();
         let mut cum = Vec::with_capacity(p.len() + 1);
         cum.push(0.0);
@@ -313,7 +321,7 @@ impl Loop {
             at += a.distance(b);
             cum.push(at);
         }
-        Self { p, q, cum }
+        Self { p, w, q, cum }
     }
 
     fn length(&self) -> f64 {
@@ -322,15 +330,24 @@ impl Loop {
 
     /// The point at arc length `s` (wrapping).
     fn point(&self, s: f64) -> DVec3 {
+        self.point_in(&self.p, s)
+    }
+
+    /// [`Loop::point`] on the posed body.
+    fn point_w(&self, s: f64) -> DVec3 {
+        self.point_in(&self.w, s)
+    }
+
+    fn point_in(&self, pts: &[DVec3], s: f64) -> DVec3 {
         let total = self.length();
-        if total <= 0.0 || self.p.is_empty() {
-            return self.p.first().copied().unwrap_or_default();
+        if total <= 0.0 || pts.is_empty() {
+            return pts.first().copied().unwrap_or_default();
         }
         let s = s.rem_euclid(total);
         let i = self.cum.partition_point(|c| *c <= s).saturating_sub(1);
-        let i = i.min(self.p.len() - 1);
-        let a = self.p.get(i).copied().unwrap_or_default();
-        let b = self.p.get((i + 1) % self.p.len()).copied().unwrap_or(a);
+        let i = i.min(pts.len() - 1);
+        let a = pts.get(i).copied().unwrap_or_default();
+        let b = pts.get((i + 1) % pts.len()).copied().unwrap_or(a);
         let (c0, c1) = (
             self.cum.get(i).copied().unwrap_or(0.0),
             self.cum.get(i + 1).copied().unwrap_or(total),
@@ -400,6 +417,15 @@ impl Loop {
     /// `n + 1` points at equal arc length from `s0` to `s1`, forward or
     /// backward round the loop.
     fn arc(&self, s0: f64, s1: f64, forward: bool, n: usize) -> Vec<DVec3> {
+        self.arc_in(false, s0, s1, forward, n)
+    }
+
+    /// [`Loop::arc`] on the posed body (the arc is the rest body's).
+    fn arc_w(&self, s0: f64, s1: f64, forward: bool, n: usize) -> Vec<DVec3> {
+        self.arc_in(true, s0, s1, forward, n)
+    }
+
+    fn arc_in(&self, posed: bool, s0: f64, s1: f64, forward: bool, n: usize) -> Vec<DVec3> {
         let total = self.length();
         let span = if forward {
             (s1 - s0).rem_euclid(total)
@@ -409,7 +435,12 @@ impl Loop {
         (0..=n)
             .map(|k| {
                 let d = span * k as f64 / n as f64;
-                self.point(if forward { s0 + d } else { s0 - d })
+                let s = if forward { s0 + d } else { s0 - d };
+                if posed {
+                    self.point_w(s)
+                } else {
+                    self.point(s)
+                }
             })
             .collect()
     }
@@ -437,13 +468,24 @@ impl Loop {
 
 /// The closed outlines where `plane` cuts the surface.
 fn slice(positions: &[DVec3], triangles: &[[u32; 3]], plane: &Plane) -> Vec<Loop> {
+    slice_posed(positions, positions, triangles, plane)
+}
+
+/// [`slice`], each point also found on the same triangle edge of the
+/// `posed` positions.
+fn slice_posed(
+    positions: &[DVec3],
+    posed: &[DVec3],
+    triangles: &[[u32; 3]],
+    plane: &Plane,
+) -> Vec<Loop> {
     let n = plane.normal();
     let dist: Vec<f64> = positions
         .iter()
         .map(|p| (*p - plane.origin).dot(n))
         .collect();
     type Key = (u32, u32);
-    let mut points: HashMap<Key, DVec3> = HashMap::new();
+    let mut points: HashMap<Key, (DVec3, DVec3)> = HashMap::new();
     let mut segments: Vec<(Key, Key)> = Vec::new();
     for t in triangles {
         let mut hit: [Option<Key>; 2] = [None, None];
@@ -463,7 +505,12 @@ fn slice(positions: &[DVec3], triangles: &[[u32; 3]], plane: &Plane) -> Vec<Loop
                     positions.get(a as usize).copied().unwrap_or_default(),
                     positions.get(b as usize).copied().unwrap_or_default(),
                 );
-                pa.lerp(pb, da / (da - db))
+                let t = da / (da - db);
+                let (wa, wb) = (
+                    posed.get(a as usize).copied().unwrap_or(pa),
+                    posed.get(b as usize).copied().unwrap_or(pb),
+                );
+                (pa.lerp(pb, t), wa.lerp(wb, t))
             });
             if found < 2 {
                 hit[found] = Some(key);
@@ -506,9 +553,11 @@ fn slice(positions: &[DVec3], triangles: &[[u32; 3]], plane: &Plane) -> Vec<Loop
             cur = if a == cur { b } else { a };
         }
         if closed && keys.len() >= 3 {
-            let pts: Vec<DVec3> = keys.iter().filter_map(|k| points.get(k).copied()).collect();
-            if pts.len() >= 3 {
-                loops.push(Loop::new(pts, plane));
+            let both: Vec<(DVec3, DVec3)> =
+                keys.iter().filter_map(|k| points.get(k).copied()).collect();
+            if both.len() >= 3 {
+                let (pts, wts) = both.into_iter().unzip();
+                loops.push(Loop::new(pts, wts, plane));
             }
         }
     }
@@ -863,6 +912,7 @@ fn stature(mesh: &[DVec3]) -> f64 {
 /// The front and back pieces of both sides of the legs and the trunk.
 fn lower_body(
     pos: &[DVec3],
+    posed: Option<&[DVec3]>,
     tris: &[[u32; 3]],
     lm: &Landmarks,
     o: &Options,
@@ -914,7 +964,7 @@ fn lower_body(
     while y <= top_wanted + 1e-9 {
         sections.push(Section {
             y,
-            loops: slice(pos, tris, &Plane::horizontal(y)),
+            loops: slice_posed(pos, posed.unwrap_or(pos), tris, &Plane::horizontal(y)),
         });
         y += RING_STEP_M;
     }
@@ -1077,10 +1127,29 @@ fn lower_body(
                 forward = mid(true) > mid(false);
             }
             let lp = r.own[si];
-            fronts.push(lp.arc(s_in, s_side, forward, COLUMNS));
-            backs.push(lp.arc(s_side, s_back, forward, COLUMNS));
+            // The cuts are the rest body's; the lengths are the posed
+            // body's (the same body at rest without a pose).
+            fronts.push(lp.arc_w(s_in, s_side, forward, COLUMNS));
+            backs.push(lp.arc_w(s_side, s_back, forward, COLUMNS));
         }
-        let ups = vec![DVec3::Y; rings.len()];
+        // The way up the piece: straight up at rest, along the line of
+        // the rings' middles on a posed body.
+        let ups: Vec<DVec3> = if posed.is_some() {
+            let mids: Vec<DVec3> = rings
+                .iter()
+                .map(|r| {
+                    r.own[si].w.iter().copied().sum::<DVec3>() / r.own[si].w.len().max(1) as f64
+                })
+                .collect();
+            (0..mids.len())
+                .map(|i| {
+                    let (a, b) = (i.saturating_sub(1), (i + 1).min(mids.len() - 1));
+                    (mids[b] - mids[a]).normalize_or(DVec3::Y)
+                })
+                .collect()
+        } else {
+            vec![DVec3::Y; rings.len()]
+        };
         for (kind, arcs) in [(Kind::Front, fronts), (Kind::Back, backs)] {
             // Seen from outside, a front piece runs along +x, a back
             // piece along -x. Left side: front is inner→side (+x),
@@ -1291,9 +1360,18 @@ pub fn from_body(
         return Err(SkintightError::BadInput("nothing to cut"));
     }
     let pos: Vec<DVec3> = mesh.positions.iter().map(|p| p.as_dvec3()).collect();
+    let posed: Option<Vec<DVec3>> = match mesh.posed {
+        Some(w) if w.len() == pos.len() => Some(w.iter().map(|p| p.as_dvec3()).collect()),
+        Some(_) => {
+            return Err(SkintightError::BadInput(
+                "the posed body differs from the body",
+            ));
+        }
+        None => None,
+    };
     let mut out = Skintight::default();
     if o.legs || o.torso {
-        let parts = lower_body(&pos, mesh.triangles, lm, o)?;
+        let parts = lower_body(&pos, posed.as_deref(), mesh.triangles, lm, o)?;
         let base = out.pieces.len();
         // Order: front left, back left, front right, back right.
         out.pieces.extend(parts);

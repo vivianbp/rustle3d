@@ -363,6 +363,8 @@ fn sample() -> Project {
         },
         // A face (v39).
         face: r3d_core::Face::new(5).unwrap(),
+        // A pose (v40).
+        pose: r3d_core::PosePreset::KneeBentLeft.pose(),
     }));
     let size = |name: &str, bust_cm: f64| Size {
         name: name.into(),

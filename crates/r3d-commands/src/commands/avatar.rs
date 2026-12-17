@@ -1,8 +1,9 @@
 use std::collections::BTreeMap;
 
 use r3d_core::{
-    Avatar, AvatarMesh, Body, BodyPoint, Face, HairColour, Hairstyle, Measure, Skin, Transaction,
-    Underwear, UnderwearBottom, UnderwearColour, UnderwearTop, UpAxis,
+    Avatar, AvatarMesh, AvatarPose, Body, BodyPoint, Face, HairColour, Hairstyle, Measure,
+    PoseAngle, PosePreset, Skin, Transaction, Underwear, UnderwearBottom, UnderwearColour,
+    UnderwearTop, UpAxis,
 };
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -74,6 +75,7 @@ impl CommandSpec for AvatarSet {
         let hair = current.map(|a| a.hair).unwrap_or_default();
         let underwear = current.map(|a| a.underwear).unwrap_or_default();
         let face = current.map(|a| a.face).unwrap_or_default();
+        let pose = current.map(|a| a.pose.clone()).unwrap_or_default();
         tx.set_avatar(Some(Avatar {
             body: self.body,
             preset: self.preset.as_deref().map(str::trim).map(str::to_owned),
@@ -83,6 +85,7 @@ impl CommandSpec for AvatarSet {
             hair,
             underwear,
             face,
+            pose,
         }));
         Ok(CommandOutput::default())
     }
@@ -236,6 +239,79 @@ impl CommandSpec for AvatarSetFace {
     }
 }
 
+/// Set the avatar's static pose (spec 63).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct AvatarSetPose {
+    /// A named pose to start from, replacing the current pose:
+    /// `standing` (the rest pose), `arms_down`, `knee_bent_left`,
+    /// `knee_bent_right`, `sitting`. Left out, `angles` change the
+    /// current pose.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub preset: Option<PosePreset>,
+    /// Joint angles in radians by name, set over the preset or the
+    /// current pose (the others stay); 0 puts a joint back to rest.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub angles: BTreeMap<PoseAngle, f64>,
+}
+
+impl Described for AvatarSetPose {
+    const SUMMARY: &'static str = "Pose the avatar: a `preset` (`standing`, `arms_down`, `knee_bent_left`, `knee_bent_right`, `sitting`) replacing the pose, and/or joint `angles` in radians by name set over it (or over the current pose): hip_flex_l/r (thigh forward, -0.5 to 2.2), hip_abduct_l/r (-0.5 to 0.8), hip_rotate_l/r (toes out, -0.7 to 0.7), knee_flex_l/r (0 straight to 2.4 fully bent), ankle_flex_l/r (toes up, -0.8 to 0.4), spine_bend (forward, -0.4 to 1.2), spine_side and spine_twist (to the left, -0.5 to 0.5), shoulder_raise_l/r (out to the side from the rest A pose, -0.5 to 2.4), shoulder_forward_l/r (-1 to 2.4), elbow_flex_l/r (0 to 2.5), neck_flex (forward, -0.6 to 0.7). An angle out of its range is refused. The pose is part of the document: the garment is placed and meshed on the rest body, then simulate lowers the body into the pose over two seconds and the cloth follows, and renders and exports show the posed body. A motion given to simulate plays from the rest pose instead. Works on the built-in body and on an imported one (it moves with its skeleton).";
+}
+
+impl CommandSpec for AvatarSetPose {
+    fn apply(&self, tx: &mut Transaction<'_>) -> Result<CommandOutput, CommandError> {
+        let avatar = tx
+            .project()
+            .avatar()
+            .cloned()
+            .ok_or_else(|| CommandError::invalid("pose", Invalid::NoBody))?;
+        if self.preset.is_none() && self.angles.is_empty() {
+            return Err(CommandError::invalid("pose", Invalid::Empty));
+        }
+        let mut pose = self.preset.map_or(avatar.pose.clone(), PosePreset::pose);
+        for (angle, radians) in &self.angles {
+            in_range(angle.name(), *radians, angle.range())?;
+            pose.set(*angle, *radians);
+        }
+        tx.set_avatar(Some(Avatar { pose, ..avatar }));
+        Ok(CommandOutput::default())
+    }
+
+    fn merge_key(&self) -> Option<String> {
+        let names: Vec<&str> = self.angles.keys().map(|a| a.name()).collect();
+        match self.preset {
+            Some(_) => None,
+            None => Some(format!("avatar.set_pose:{}", names.join(","))),
+        }
+    }
+}
+
+/// Put the avatar back in the rest pose (spec 63).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct AvatarResetPose {}
+
+impl Described for AvatarResetPose {
+    const SUMMARY: &'static str =
+        "Put the avatar back in the rest pose (every joint angle at zero).";
+}
+
+impl CommandSpec for AvatarResetPose {
+    fn apply(&self, tx: &mut Transaction<'_>) -> Result<CommandOutput, CommandError> {
+        let avatar = tx
+            .project()
+            .avatar()
+            .cloned()
+            .ok_or_else(|| CommandError::invalid("pose", Invalid::NoBody))?;
+        tx.set_avatar(Some(Avatar {
+            pose: AvatarPose::default(),
+            ..avatar
+        }));
+        Ok(CommandOutput::default())
+    }
+}
+
 /// Set the avatar's underwear (spec 58).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -333,6 +409,7 @@ fn use_mesh(tx: &mut Transaction<'_>, mut mesh: AvatarMesh) -> Result<(), Comman
     let hair = current.map(|a| a.hair).unwrap_or_default();
     let underwear = current.map(|a| a.underwear).unwrap_or_default();
     let face = current.map(|a| a.face).unwrap_or_default();
+    let pose = current.map(|a| a.pose.clone()).unwrap_or_default();
     tx.set_avatar(Some(Avatar {
         body,
         preset: None,
@@ -342,6 +419,7 @@ fn use_mesh(tx: &mut Transaction<'_>, mut mesh: AvatarMesh) -> Result<(), Comman
         hair,
         underwear,
         face,
+        pose,
     }));
     Ok(())
 }
