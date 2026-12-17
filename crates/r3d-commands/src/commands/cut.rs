@@ -825,6 +825,8 @@ fn shifted(place: Placement, whole: &[DVec2], half: &[DVec2]) -> Placement {
         return place;
     };
     Placement {
+        // A free pose turns the whole about its own centre: not the half's.
+        pose: None,
         top_cm: place.top_cm - (w.max.y - h.max.y) / 10.0,
         centre_x_mm: Some(place.centre_x_mm.unwrap_or((w.min.x + w.max.x) / 2.0)),
         ..place

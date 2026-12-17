@@ -77,6 +77,10 @@ impl CommandSpec for PanelMirror {
         // The copy's placement abscissa is the source's, reflected (at the
         // source's middle height).
         let mut placement = source.placement;
+        // A free pose is the source's own, not reflected.
+        if let Some(place) = &mut placement {
+            place.pose = None;
+        }
         if let Some(place) = &mut placement
             && let Some(x) = place.centre_x_mm
             && let Some(m) = Mirror::new(origin, dir)

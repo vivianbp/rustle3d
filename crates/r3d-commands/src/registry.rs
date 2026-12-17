@@ -160,6 +160,8 @@ command_registry! {
     "panel.mirror" => PanelMirror,
     "panel.unlink" => PanelUnlink,
     "panel.place" => PanelPlace,
+    "panel.transform" => PanelTransform,
+    "panel.nudge" => PanelNudge,
     "panel.delete" => PanelDelete,
     "panel.cut" => PanelCut,
     "panel.paste" => PanelPaste,

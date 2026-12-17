@@ -390,6 +390,7 @@ impl Panel {
             top_cm,
             offset_mm: OFFSET_MM,
             centre_x_mm: None,
+            pose: None,
         };
         let piece = ImportedPiece {
             name: Some(self.name.clone()),

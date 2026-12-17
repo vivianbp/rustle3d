@@ -1452,6 +1452,21 @@ impl Laid {
     }
 }
 
+/// A piece's start positions (m) moved by its free pose: turned about
+/// the centre of its vertices, then shifted. The centre of the moved
+/// piece is the old one plus the shift (the 3D view's gizmo sits there).
+fn pose_start(start: &mut [Vec3], pose: &r3d_core::Pose) {
+    if start.is_empty() {
+        return;
+    }
+    let centre = start.iter().sum::<Vec3>() / start.len() as f32;
+    let turn = pose.turn().as_quat();
+    let shift = (pose.shift() / 1000.0).as_vec3();
+    for p in start {
+        *p = centre + turn * (*p - centre) + shift;
+    }
+}
+
 /// The pattern abscissa of a laid panel that goes to its placement
 /// angle (mm): the placement's, or the panel's horizontal centre.
 fn centre_x(l: &Laid) -> f64 {
@@ -3214,10 +3229,13 @@ pub fn build(
     // Fabrics of the cloth under details, after the garments' own.
     let mut composite: BTreeMap<(u16, Covers), u16> = BTreeMap::new();
     let mut puff: Vec<f32> = Vec::new();
-    for (l, start) in laid.iter().zip(starts) {
+    for (l, mut start) in laid.iter().zip(starts) {
         let Some(panel) = project.panel(l.panel) else {
             continue;
         };
+        if let Some(pose) = &l.place.pose {
+            pose_start(&mut start, pose);
+        }
         let mesh = &l.mesh;
         let offset = scene.particles.len() as u32;
         for (track, verts) in &l.tracks {

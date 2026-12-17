@@ -1669,6 +1669,148 @@ Place a panel around the body (or around an arm, for sleeves) for the 3D simulat
 
 </details>
 
+### `panel.transform`
+
+Put a placed piece anywhere in 3D before the simulation: it starts where its placement (panel.place, garment.arrange) puts it, turned about its own centre by angle_deg around axis, then shifted by shift_mm [x, y, z] (Y up, +x the body's left, +z the front; at most 5 m per axis). Absolute: a shift of 0 and an angle of 0 clears it. A piece not placed yet is refused (`invalid.not_placed`).
+
+<details><summary>Parameters (JSON schema)</summary>
+
+```json
+{
+  "$defs": {
+    "PanelId": {
+      "description": "Identifier of a panel, e.g. `panel:1`.",
+      "pattern": "^panel:[1-9][0-9]*$",
+      "type": "string"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Move and turn a placed piece freely in 3D, as an absolute pose.",
+  "properties": {
+    "angle_deg": {
+      "default": 0.0,
+      "description": "The turn about `axis` (degrees, default 0).",
+      "format": "double",
+      "type": "number"
+    },
+    "axis": {
+      "default": [
+        0.0,
+        1.0,
+        0.0
+      ],
+      "description": "Axis of the turn about the piece's own centre, `[x, y, z]`\n(default up).",
+      "items": {
+        "format": "double",
+        "type": "number"
+      },
+      "maxItems": 3,
+      "minItems": 3,
+      "type": "array"
+    },
+    "panel": {
+      "$ref": "#/$defs/PanelId"
+    },
+    "shift_mm": {
+      "default": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "description": "How far the piece is shifted from where its placement starts it,\n`[x, y, z]` in mm (Y up, +x the body's left, +z the front).",
+      "items": {
+        "format": "double",
+        "type": "number"
+      },
+      "maxItems": 3,
+      "minItems": 3,
+      "type": "array"
+    }
+  },
+  "required": [
+    "panel"
+  ],
+  "title": "PanelTransform",
+  "type": "object"
+}
+```
+
+</details>
+
+### `panel.nudge`
+
+Move several placed pieces at once, from where they are: each is shifted by shift_mm [x, y, z] and turned by angle_deg about axis through its own centre (see panel.transform for the axes and limits). A piece not placed yet is refused (`invalid.not_placed`) and nothing changes.
+
+<details><summary>Parameters (JSON schema)</summary>
+
+```json
+{
+  "$defs": {
+    "PanelId": {
+      "description": "Identifier of a panel, e.g. `panel:1`.",
+      "pattern": "^panel:[1-9][0-9]*$",
+      "type": "string"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Move and turn placed pieces by a change, from where they are.",
+  "properties": {
+    "angle_deg": {
+      "default": 0.0,
+      "description": "The turn about `axis` (degrees, default 0).",
+      "format": "double",
+      "type": "number"
+    },
+    "axis": {
+      "default": [
+        0.0,
+        1.0,
+        0.0
+      ],
+      "description": "Axis (world, `[x, y, z]`) of a turn about each piece's own centre\n(default up).",
+      "items": {
+        "format": "double",
+        "type": "number"
+      },
+      "maxItems": 3,
+      "minItems": 3,
+      "type": "array"
+    },
+    "panels": {
+      "description": "The pieces to move, all by the same change.",
+      "items": {
+        "$ref": "#/$defs/PanelId"
+      },
+      "type": "array"
+    },
+    "shift_mm": {
+      "default": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "description": "Shift each piece by `[x, y, z]` mm.",
+      "items": {
+        "format": "double",
+        "type": "number"
+      },
+      "maxItems": 3,
+      "minItems": 3,
+      "type": "array"
+    }
+  },
+  "required": [
+    "panels"
+  ],
+  "title": "PanelNudge",
+  "type": "object"
+}
+```
+
+</details>
+
 ### `panel.delete`
 
 Delete a panel with its points, edges, notches and internal lines. Linked mirror copies of it become independent. Destructive: requires "confirm": true.
@@ -6860,6 +7002,17 @@ Add pattern pieces in one step: for each, its sewing line (as in panel.create_pa
           "format": "double",
           "type": "number"
         },
+        "pose": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Pose"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "A free move and turn of the piece in 3D on top of the placement\nabove (schema v40): where it starts, it is turned about its own\ncentre and shifted. `None`: the placement alone."
+        },
         "top_cm": {
           "description": "Height of the panel's top above the floor (cm). Around an arm, the\ntop goes to the arm's axis at that height and the panel runs down\nthe arm.",
           "format": "double",
@@ -6871,6 +7024,37 @@ Add pattern pieces in one step: for each, its sewing line (as in panel.create_pa
         "angle_deg",
         "top_cm",
         "offset_mm"
+      ],
+      "type": "object"
+    },
+    "Pose": {
+      "additionalProperties": false,
+      "description": "A rigid move of a piece in 3D, applied to where its placement starts\nit: the piece turns about its own centre by `rotation`, then its whole\ngoes `shift_mm`. Axes as the avatar's: Y up, +x the body's left, +z\nthe front.",
+      "properties": {
+        "rotation": {
+          "description": "The turn about the piece's centre, a unit quaternion `[x, y, z, w]`.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 4,
+          "minItems": 4,
+          "type": "array"
+        },
+        "shift_mm": {
+          "description": "How far the piece is shifted along x, y, z (mm).",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": "array"
+        }
+      },
+      "required": [
+        "shift_mm",
+        "rotation"
       ],
       "type": "object"
     },

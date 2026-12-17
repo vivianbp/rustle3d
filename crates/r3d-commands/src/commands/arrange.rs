@@ -130,6 +130,7 @@ impl CommandSpec for GarmentArrange {
                 top_cm,
                 offset_mm: panel.placement.map_or(30.0, |pl| pl.offset_mm),
                 centre_x_mm: None,
+                pose: None,
             });
             tx.put_panel(id, panel);
         }

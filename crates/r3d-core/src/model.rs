@@ -6,7 +6,7 @@
 
 use std::collections::BTreeMap;
 
-use glam::{DVec2, DVec3};
+use glam::{DQuat, DVec2, DVec3};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -806,6 +806,51 @@ pub struct Placement {
     /// panel's horizontal centre. The pieces of a cut panel keep the
     /// whole's, so each starts where it was.
     pub centre_x_mm: Option<f64>,
+    /// A free move and turn of the piece in 3D on top of the placement
+    /// above (schema v40): where it starts, it is turned about its own
+    /// centre and shifted. `None`: the placement alone.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pose: Option<Pose>,
+}
+
+/// A rigid move of a piece in 3D, applied to where its placement starts
+/// it: the piece turns about its own centre by `rotation`, then its whole
+/// goes `shift_mm`. Axes as the avatar's: Y up, +x the body's left, +z
+/// the front.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Pose {
+    /// How far the piece is shifted along x, y, z (mm).
+    pub shift_mm: [f64; 3],
+    /// The turn about the piece's centre, a unit quaternion `[x, y, z, w]`.
+    pub rotation: [f64; 4],
+}
+
+impl Pose {
+    pub const IDENTITY: Pose = Pose {
+        shift_mm: [0.0; 3],
+        rotation: [0.0, 0.0, 0.0, 1.0],
+    };
+
+    pub fn is_identity(&self) -> bool {
+        *self == Self::IDENTITY
+    }
+
+    pub fn shift(&self) -> DVec3 {
+        DVec3::from(self.shift_mm)
+    }
+
+    pub fn turn(&self) -> DQuat {
+        DQuat::from_array(self.rotation).normalize()
+    }
+
+    /// The pose of shift `shift` (mm) and turn `turn`.
+    pub fn new(shift: DVec3, turn: DQuat) -> Self {
+        Self {
+            shift_mm: shift.to_array(),
+            rotation: turn.normalize().to_array(),
+        }
+    }
 }
 
 /// One side of a seam: a stretch of outline (one or more consecutive

@@ -1,6 +1,6 @@
 # 03 — Arrangement
 
-Provenance: maintainer's functional brief (2026-11-14); general garment-making knowledge (where garment pieces sit on the body).
+Provenance: maintainer's functional brief (2026-11-14); general garment-making knowledge (where garment pieces sit on the body); the fork owner's functional description of a free move and turn gizmo for a piece (2026-12-16).
 
 ## User story
 As a designer, I place panels around the avatar in a couple of clicks before
@@ -30,7 +30,23 @@ cut panel keep the whole's, so they start where it was. Since
 (chest, waist, hips, crotch, each arm's shoulder, elbow and wrist, each
 leg's thigh and shin) guessed from its sections, shown and moved in 3D
 and checked before draping: sleeves and trouser legs wrap around the
-axes they give. Not yet: dragging a piece onto a point.
+axes they give. Since 2026-12-16 (schema v40) a placement may carry a
+free pose (`panel.transform`, absolute; `panel.nudge`, relative, for
+several pieces at once): the piece starts where its placement puts it,
+turned about its own centre (the mean of its start vertices) by a
+quaternion, then shifted in mm along the world's x (the body's left), y
+(up) and z (front); at most 5 m per axis, 3600 degrees per command. The
+drape builds its start positions from it. In 3D, with the drape not
+running, the selected piece shows a gizmo at its centre: three arrows
+(drag one to slide along that axis, the mouse ray projected on the axis
+line) or, after **W**, three rings (drag one to turn about that axis);
+each drag is one undo step, merged by the command's key, with the cloth
+laid out again live. The inspector types the shift. `panel.place` keeps
+the pose; `garment.arrange`, `panel.cut` and `panel.mirror` clear it (a
+turn about a whole piece's centre does not fit its halves or its
+reflection). Not yet: dragging a piece onto a point; a gizmo on several
+selected pieces at once (the command layer has it); a gizmo in the pattern
+board's 2D view; typing the turn in the inspector.
 
 ## Behavior
 - The avatar has **arrangement points**: front torso, back torso, left/right

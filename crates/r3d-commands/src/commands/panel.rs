@@ -699,6 +699,8 @@ impl CommandSpec for PanelPlace {
             top_cm: self.top_cm,
             offset_mm: self.offset_mm,
             centre_x_mm: self.centre_x_mm,
+            // Placing again keeps a free pose: it sits on top.
+            pose: p.placement.and_then(|pl| pl.pose),
         });
         tx.put_panel(self.panel, p);
         Ok(CommandOutput::default())

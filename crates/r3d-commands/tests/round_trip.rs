@@ -135,6 +135,14 @@ fn every_command_round_trips() {
     h.round_trip(json!({"type": "panel.set_grain", "panel": panel, "angle_deg": 45}));
     h.round_trip(json!({"type": "panel.set_seam_allowance", "panel": panel, "mm": 15}));
     h.round_trip(json!({"type": "panel.place", "panel": panel, "angle_deg": 0, "top_cm": 104}));
+    h.round_trip(
+        json!({"type": "panel.transform", "panel": panel, "shift_mm": [200, 0, -50],
+        "axis": [0, 1, 0], "angle_deg": 30}),
+    );
+    h.round_trip(
+        json!({"type": "panel.nudge", "panels": [panel], "shift_mm": [0, 10, 0],
+        "axis": [1, 0, 0], "angle_deg": -15}),
+    );
     h.round_trip(json!({"type": "garment.set_fabric", "fabric": "denim"}));
     h.round_trip(json!({"type": "garment.set_color", "color": "#335577"}));
     h.round_trip(

@@ -22,6 +22,8 @@ pub enum Invalid {
     Negative,
     #[error("must be a non-zero vector")]
     ZeroVector,
+    #[error("is not placed around the body yet (panel.place)")]
+    NotPlaced,
     #[error("must be strictly between 0 and the edge length ({0:.3} mm)")]
     OutsideEdge(f64),
     #[error("is not a linked mirror copy")]
@@ -125,6 +127,7 @@ impl Invalid {
             Invalid::SamePoint => "invalid.same_point",
             Invalid::Negative => "invalid.negative",
             Invalid::ZeroVector => "invalid.zero_vector",
+            Invalid::NotPlaced => "invalid.not_placed",
             Invalid::OutsideEdge(_) => "invalid.outside_edge",
             Invalid::NotLinked => "invalid.not_linked",
             Invalid::OtherPanel => "invalid.other_panel",

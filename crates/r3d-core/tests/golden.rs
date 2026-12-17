@@ -15,7 +15,7 @@ use r3d_core::{
     Along, Around, Avatar, AvatarMesh, Body, BodyPoint, Button, Buttonhole, Constraint, Edge,
     EdgeCurve, EdgeEnd, Fabric, FabricDetails, Garment, Grading, Guide, InternalLine, Notch,
     ObjectSetup, Panel, PathSegment, PatternSource, PhotoCamera, PhotoLight, PhotoSetup, Pin,
-    Placement, Point, Print, PrintPlacement, PrintSource, Project, Seam, SeamSide, Size,
+    Placement, Point, Pose, Print, PrintPlacement, PrintSource, Project, Seam, SeamSide, Size,
     SourcePiece, Symmetry, TemplateRef, Transaction, UpAxis, Zipper,
 };
 use r3d_core::{
@@ -107,6 +107,10 @@ fn sample() -> Project {
                 top_cm: 104.0,
                 offset_mm: 30.0,
                 centre_x_mm: Some(200.0),
+                pose: Some(Pose::new(
+                    glam::DVec3::new(50.0, 0.0, -20.0),
+                    glam::DQuat::from_rotation_y(0.5),
+                )),
             }),
             symmetry: Some(Symmetry {
                 origin: DVec2::new(200.0, 0.0),
